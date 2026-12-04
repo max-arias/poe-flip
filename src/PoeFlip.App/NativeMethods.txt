@@ -58,3 +58,15 @@ ReleaseCapture
 GetCursorPos
 IDC_ARROW
 PostMessage
+
+SetWinEventHook
+UnhookWinEvent
+GetForegroundWindow
+OpenClipboard
+EmptyClipboard
+SetClipboardData
+CloseClipboard
+GlobalAlloc
+GlobalLock
+GlobalUnlock
+GlobalFree

@@ -150,4 +150,51 @@ public class CoreTests
         Assert.Equal(15m, market.Volume("Tattoo", "Chaos Orb", now)!.ItemsPerHour);   // 30 over two hours
         Assert.Null(market.Volume("Tattoo", "Divine Orb", now));                       // divine never seen: unknown, not zero
     }
+
+    [Fact]
+    public void Flip_candidates_rank_by_range_and_live_checks_overrule()
+    {
+        var now = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        PoeFlip.Market.PairStats Pair(string name, decimal price, decimal perHour, decimal range, string money = "Chaos Orb") =>
+            new(name, money, 3, perHour, perHour * price, price, range);
+        var pairs = new[]
+        {
+            Pair("Cheap", 4, 100000, 60),            // under 10c: the digest's ratios are whole numbers there
+            Pair("Mirror-ish", 9000, 100, 30),       // too dear to flip
+            Pair("Busy", 100, 1000, 15),
+            Pair("Wide", 300, 20, 25),               // widest range: first, whatever the volume
+            Pair("Odd trades", 100, 100, 900),       // someone sold for 1c: not a spread
+            Pair("Stable", 200, 5000, 3),            // busy but the price barely moves
+            Pair("Rejected", 500, 100, 30),          // would lead, but was just checked live and failed
+            Pair("In divine", 12, 1, 40, "Divine Orb"),   // too few items per hour
+            Pair("Divine ok", 12, 10, 20, "Divine Orb"),  // 12 div = 2,400c at 200c per divine: under the price cap
+        };
+        PoeFlip.Market.LiveCheck? Live(string item, string money) =>
+            item == "Rejected" ? new(false, 1.5m, now.AddMinutes(-5)) : null;
+
+        var names = PoeFlip.Market.FlipScanner.Rank(pairs, chaosPerDivine: 200, liveCheck: Live, now: now).Select(c => c.Name).ToList();
+
+        Assert.Equal(["Wide", "Divine ok", "Busy", "Rejected"], names);
+    }
+
+    [Fact]
+    public void Survey_picks_stay_in_the_price_band_and_go_round_the_categories()
+    {
+        PoeFlip.Market.PairStats Pair(string name, decimal price, decimal perHour, string money = "Chaos Orb") =>
+            new(name, money, 3, perHour, perHour * price, price, 20);
+        var pairs = new[]
+        {
+            Pair("Essence A", 12, 3000), Pair("Essence B", 11, 2500), Pair("Essence C", 13, 2000),   // the busiest category
+            Pair("Tattoo A", 30, 300), Pair("Tattoo B", 40, 100),
+            Pair("Catalyst A", 18, 200),
+            Pair("Too cheap", 5, 9000), Pair("Too dear", 150, 9000), Pair("Too slow", 50, 5),
+            Pair("Checked", 20, 5000), Pair("In divine", 20, 5000, "Divine Orb"),
+        };
+
+        var picks = PoeFlip.Market.SurveyPlan.Pick(pairs, name => name.Split(' ')[0], name => name == "Checked",
+            new PoeFlip.Market.SurveySettings { Min = 10, Max = 100, Count = 5 });
+
+        // One from each category before a second from any, however busy the first category is.
+        Assert.Equal(["Essence A", "Tattoo A", "Catalyst A", "Essence B", "Tattoo B"], picks.Select(p => p.Name));
+    }
 }

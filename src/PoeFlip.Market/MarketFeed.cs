@@ -16,6 +16,8 @@ public sealed class MarketFeed(string cacheDir, string? league = null, int hours
     DateTime _lastAttempt;
 
     public volatile MarketData? Current;
+    /// <summary>Item name -> category, filled with the market data; empty until then or if poe.ninja failed.</summary>
+    public volatile IReadOnlyDictionary<string, string> CategoryOf = new Dictionary<string, string>();
     /// <summary>Why the last refresh failed, if it did.</summary>
     public volatile string? Error;
 
@@ -58,6 +60,8 @@ public sealed class MarketFeed(string cacheDir, string? league = null, int hours
         var name = league ?? perHour[0].Where(l => l.Key != "Standard" && l.Key != "Hardcore")
                                        .OrderByDescending(l => l.Value.Count).Select(l => l.Key).FirstOrDefault()
                           ?? "Standard";
+        try { CategoryOf = await Categories.Load(_http, cacheDir, name, now); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or IOException) { }
         var mine = perHour.Select(h => h.GetValueOrDefault(name) ?? []).ToList();
         return new MarketData(name, mine, names, DateTimeOffset.FromUnixTimeSeconds(newestGot + 3600).UtcDateTime);
     }

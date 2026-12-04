@@ -10,7 +10,7 @@ using Windows.Win32.Graphics.Gdi;
 
 namespace PoeFlip.App;
 
-public sealed record AppOptions(string GameClass, string? Title, uint DelayMs, bool CaptureNow, string? LogPath, string? DumpPath = null, string? League = null);
+public sealed record AppOptions(string GameClass, string? Title, uint DelayMs, bool CaptureNow, string? LogPath, string? DumpPath = null, string? League = null, SurveySettings? Survey = null);
 
 /// <summary>
 /// The overlay loop: Alt down -> one-shot delay -> one capture (two at most, see <see cref="Grab"/>) -> panel.
@@ -28,7 +28,22 @@ public sealed class OverlayApp : IDisposable
     readonly WindowsNameReader _names = new();
     readonly PanelRenderer _renderer = new();
     readonly MarketFeed _feed;
+    readonly LiveChecks _checks;
     readonly Pipeline _pipeline;
+    readonly WidgetWindow _widget;
+    readonly ListWindow _list;
+    readonly SurveyWindow _surveyCard;
+    readonly SurveyLog _surveyLog;
+    SurveySession? _survey;
+    bool _surveyOpen;
+    string? _surveyCopied;                    // the name the survey last put on the clipboard
+    volatile Check? _lastCheck;               // what the read that just finished found, for the survey
+    static readonly TimeSpan SurveySkip = TimeSpan.FromHours(2);   // an item checked this recently is not picked again
+    readonly string _dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "poe-flip");
+    Point _widgetAt = new(int.MinValue, 0);   // the bar's place relative to the game's client area; MinValue = not placed yet
+    bool _listOpen;
+    string? _copied;                          // the row last copied to the clipboard
+    IReadOnlyList<FlipRow> _rows = [];
     readonly OverlayWindow _window;
     Point? _anchor;   // first list's anchor, relative to the client origin
     // UI scale relative to the fixtures, and the client size it was measured at. Seeded from a measured
@@ -45,10 +60,141 @@ public sealed class OverlayApp : IDisposable
     public OverlayApp(AppOptions options)
     {
         _options = options;
-        _feed = new MarketFeed(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "poe-flip"), options.League);
+        Directory.CreateDirectory(_dataDir);
+        _feed = new MarketFeed(_dataDir, options.League);
         _feed.EnsureFresh(DateTime.UtcNow);
-        _pipeline = new Pipeline(feed: _feed);
+        _checks = new LiveChecks(Path.Combine(_dataDir, "checks.json"));
+        _surveyLog = new SurveyLog(Path.Combine(_dataDir, "survey.jsonl"));
+        _pipeline = new Pipeline(feed: _feed, checks: _checks, log: _surveyLog);
+        LoadWidgetPlace();
         _window = new OverlayWindow(OnAltDown, OnTimer, onClose: () => _window!.Hide(), onToggle: ToggleDetails, onMoved: (dx, dy) => _moved.Offset(dx, dy));
+        _list = new ListWindow(_window, OnRowClicked);
+        _surveyCard = new SurveyWindow(_window);
+        _widget = new WidgetWindow(_window, onFlips: ToggleList, onSurvey: ToggleSurvey, onExit: () => _window.Quit(),
+            onDragging: (x, y) => { if (_listOpen) _list.MoveTo(x, y + PanelRenderer.WidgetHeight + 4); },
+            onDropped: OnWidgetDropped);
+        ForegroundWatch.Start(PlaceWidget);
+        PlaceWidget();
+    }
+
+    // ---- the persistent bar and the flip list (all on the window thread) ----
+
+    /// <summary>Shows the bar over the game while the game is the foreground window, and hides it otherwise.</summary>
+    void PlaceWidget()
+    {
+        var game = GameWindow.Find(_options.GameClass, _options.Title);
+        if (game.IsNull || PInvoke.GetForegroundWindow() != game || GameWindow.IsMinimised(game)
+            || !GameWindow.TryGetClientRect(game, out var client))
+        {
+            _widget.Hide();
+            _list.Hide();
+            _surveyCard.Hide();
+            return;
+        }
+        int w = client.right - client.left, h = client.bottom - client.top;
+        if (_widgetAt.X == int.MinValue) _widgetAt = new Point(w / 2 - 60, 4);
+        // Keep it on the game even after the game window shrank.
+        int x = client.left + Math.Clamp(_widgetAt.X, 0, Math.Max(0, w - PanelRenderer.WidgetWidth));
+        int y = client.top + Math.Clamp(_widgetAt.Y, 0, Math.Max(0, h - PanelRenderer.WidgetHeight));
+        PanelImage image;
+        lock (_render) image = _renderer.RenderWidget(_listOpen, _surveyOpen);
+        _widget.Show(image, x, y);
+        if (_listOpen) ShowList(); else _list.Hide();
+        if (_surveyOpen) ShowSurvey(client); else _surveyCard.Hide();
+    }
+
+    /// <summary>
+    /// The bar's Survey button: opens the card (starting a new run if there is none, or the last one is finished)
+    /// or closes it. A run in progress is kept while the card is closed.
+    /// </summary>
+    void ToggleSurvey()
+    {
+        _surveyOpen = !_surveyOpen;
+        if (_surveyOpen && (_survey is null || _survey.Done) && _feed.Current is { } market)
+        {
+            var now = DateTime.UtcNow;
+            var band = _options.Survey ?? new SurveySettings();
+            var picks = SurveyPlan.Pick(market.Pairs(), name => _feed.CategoryOf.GetValueOrDefault(name) ?? "Other",
+                name => _surveyLog.LastChecked(name) is { } at && now - at < SurveySkip, band);
+            _survey = new SurveySession(picks, band);
+        }
+        if (_surveyOpen) CopyNext();
+        PlaceWidget();
+    }
+
+    /// <summary>Puts the next unchecked name on the clipboard, for the user to paste into Faustus. Nothing is sent to the game.</summary>
+    void CopyNext()
+    {
+        if (_survey?.Next is { } next && Clipboard.SetText(next)) _surveyCopied = next;
+    }
+
+    /// <summary>Draws the card inside the game's right edge, a quarter of the way down.</summary>
+    void ShowSurvey(RECT client)
+    {
+        _feed.EnsureFresh(DateTime.UtcNow);
+        var model = _survey?.ToModel(_surveyCopied)
+            ?? SurveyModel.Message(_feed.Error is { } error ? "Market data unavailable: " + error : "Market data is loading; click Survey again in a few seconds.");
+        PanelImage image;
+        lock (_render) image = _renderer.RenderSurvey(model);
+        _surveyCard.Show(image, client.right - image.Width - 12, client.top + (client.bottom - client.top) / 4);
+    }
+
+    /// <summary>A read just finished: file it on the card and hand over the next name.</summary>
+    void AfterRead()
+    {
+        if (Interlocked.Exchange(ref _lastCheck, null) is not { } check || !_surveyOpen || _survey is null) return;
+        _survey.Apply(check);
+        CopyNext();
+        PlaceWidget();
+    }
+
+    void OnWidgetDropped(int x, int y)
+    {
+        var game = GameWindow.Find(_options.GameClass, _options.Title);
+        if (game.IsNull || !GameWindow.TryGetClientRect(game, out var client)) return;
+        _widgetAt = new Point(x - client.left, y - client.top);
+        try { File.WriteAllText(Path.Combine(_dataDir, "state.json"), $"{{\"widgetX\":{_widgetAt.X},\"widgetY\":{_widgetAt.Y}}}"); } catch (IOException) { }
+    }
+
+    void LoadWidgetPlace()
+    {
+        try
+        {
+            var path = Path.Combine(_dataDir, "state.json");
+            if (!File.Exists(path)) return;
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
+            _widgetAt = new Point(doc.RootElement.GetProperty("widgetX").GetInt32(), doc.RootElement.GetProperty("widgetY").GetInt32());
+        }
+        catch (Exception e) when (e is IOException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { }
+    }
+
+    void ToggleList()
+    {
+        _listOpen = !_listOpen;
+        PlaceWidget();
+    }
+
+    /// <summary>Draws the list under the bar from the market data held right now. No screen reading.</summary>
+    void ShowList()
+    {
+        if (!_widget.Visible) return;
+        var now = DateTime.UtcNow;
+        _feed.EnsureFresh(now);
+        var model = _feed.Current is { } market ? FlipListModel.From(market, _checks, _copied, now)
+            : FlipListModel.Message(_feed.Error is { } error ? "Market data unavailable: " + error : "Market data is loading; open the list again in a few seconds.");
+        _rows = model.Rows;
+        PanelImage image;
+        int firstRowY;
+        lock (_render) image = _renderer.RenderList(model, out firstRowY);
+        _list.Show(image, _widget.X, _widget.Y + PanelRenderer.WidgetHeight + 4, firstRowY, _rows.Count);
+    }
+
+    /// <summary>Copies the row's item name for the user to paste into Faustus. Nothing is typed into the game.</summary>
+    void OnRowClicked(int index)
+    {
+        if (index >= _rows.Count) return;
+        if (Clipboard.SetText(_rows[index].FullName)) _copied = _rows[index].FullName;
+        ShowList();
     }
 
     public void Run()
@@ -100,7 +246,7 @@ public sealed class OverlayApp : IDisposable
                 log = "error=" + e.Message.ReplaceLineEndings(" ");
             }
             WriteLog($"{DateTime.Now:O}\t{clock.ElapsedMilliseconds} ms\t{log}");
-            _window.Post(() => { _window.StopSpinner(); _busy = false; });
+            _window.Post(() => { _window.StopSpinner(); _busy = false; if (_listOpen) ShowList(); AfterRead(); });
         });
     }
 
@@ -124,6 +270,7 @@ public sealed class OverlayApp : IDisposable
             _anchor = new Point(offset.X + first.AnchorX, offset.Y + first.AnchorY);
         }
         _shown = result;
+        _lastCheck = result.Check;
         var image = Render(result);
         var pos = Place(client, image.Width, image.Height);
         _window.Post(() => _window.Show(image, pos.X, pos.Y));

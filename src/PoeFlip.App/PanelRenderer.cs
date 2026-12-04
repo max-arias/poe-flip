@@ -219,6 +219,148 @@ public sealed unsafe class PanelRenderer : IDisposable
         }
     }
 
+    /// <summary>Collects draw operations and the text layouts they use.</summary>
+    sealed class Sheet(PanelRenderer r)
+    {
+        public readonly List<Op> Ops = [];
+        readonly List<nint> _layouts = [];
+
+        public (nint Layout, float W, float H) Text(string text, IDWriteTextFormat* fmt, float maxWidth,
+            DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING)
+        {
+            IDWriteTextLayout* layout;
+            fixed (char* p = text) r._dw->CreateTextLayout(p, (uint)text.Length, fmt, maxWidth, 10000, &layout);
+            _layouts.Add((nint)layout);
+            layout->SetTextAlignment(align);
+            layout->SetWordWrapping(DWRITE_WORD_WRAPPING.DWRITE_WORD_WRAPPING_NO_WRAP);
+            DWRITE_TEXT_METRICS m;
+            layout->GetMetrics(&m);
+            return ((nint)layout, m.widthIncludingTrailingWhitespace, m.height);
+        }
+        public void Put(string text, IDWriteTextFormat* fmt, float x, float y, float maxWidth, D2D1_COLOR_F colour,
+            DWRITE_TEXT_ALIGNMENT align = DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_LEADING) =>
+            Ops.Add(new Op { Kind = OpKind.Text, X = x, Y = y, Layout = Text(text, fmt, maxWidth, align).Layout, Color = colour });
+        public void Rect(OpKind kind, float x, float y, float w, float h, D2D1_COLOR_F colour) =>
+            Ops.Add(new Op { Kind = kind, X = x, Y = y, W = w, H = h, Color = colour });
+        public void Release() { foreach (var l in _layouts) ((IDWriteTextLayout*)l)->Release(); }
+    }
+
+    public const int WidgetGrip = 26, WidgetFlips = 62, WidgetSurvey = 70, WidgetExit = 30, WidgetHeight = 28;
+    public const int WidgetWidth = WidgetGrip + WidgetFlips + WidgetSurvey + WidgetExit;
+
+    /// <summary>The persistent bar: grip dots, "Flips" and "Survey" (lit while open), a cross that quits.</summary>
+    public PanelImage RenderWidget(bool listOpen, bool surveyOpen = false)
+    {
+        const int width = WidgetWidth;
+        var s = new Sheet(this);
+        try
+        {
+            s.Rect(OpKind.RoundRect, 0, 0, width, WidgetHeight, Background);
+            s.Rect(OpKind.Stroke, 0.5f, 0.5f, width - 1, WidgetHeight - 1, Border);
+            foreach (int gx in (int[])[9, 15])
+                foreach (int gy in (int[])[8, 13, 18]) s.Rect(OpKind.Rect, gx, gy, 2, 2, TextDim);
+            if (listOpen) s.Rect(OpKind.RoundRect, WidgetGrip, 3, WidgetFlips, WidgetHeight - 6, GapFill);
+            s.Put("Flips", _bold, WidgetGrip, 4, WidgetFlips, listOpen ? TextWarn : TextNormal, DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
+            if (surveyOpen) s.Rect(OpKind.RoundRect, WidgetGrip + WidgetFlips, 3, WidgetSurvey, WidgetHeight - 6, GapFill);
+            s.Put("Survey", _bold, WidgetGrip + WidgetFlips, 4, WidgetSurvey, surveyOpen ? TextWarn : TextNormal, DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
+            s.Put("\u2715", _normal, WidgetGrip + WidgetFlips + WidgetSurvey, 4, WidgetExit, TextBad, DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
+            return Draw(s.Ops, width, WidgetHeight);
+        }
+        finally { s.Release(); }
+    }
+
+    public const int ListWidth = 470, ListRowHeight = 22;
+
+    /// <summary>The flip list. Rows start at <paramref name="firstRowY"/> and are <see cref="ListRowHeight"/> apart.</summary>
+    public PanelImage RenderList(FlipListModel model, out int firstRowY)
+    {
+        const float nameW = 176, priceX = 188, priceW = 62, rangeX = 250, rangeW = 52, volX = 302, volW = 58, liveX = 372;
+        const DWRITE_TEXT_ALIGNMENT right = DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_TRAILING;
+        var s = new Sheet(this);
+        try
+        {
+            float y = Pad;
+            s.Put(model.Title, _bold, Pad, y, ListWidth - 2 * Pad, TextNormal);
+            y += 24;
+            s.Put("ITEM", _small, Pad, y, nameW, TextDim);
+            s.Put("PRICE", _small, priceX, y, priceW, TextDim, right);
+            s.Put("RANGE", _small, rangeX, y, rangeW, TextDim, right);
+            s.Put("PER HOUR", _small, volX, y, volW, TextDim, right);
+            s.Put("LIVE CHECK", _small, liveX, y, ListWidth - Pad - liveX, TextDim);
+            y += 18;
+            firstRowY = (int)y;
+            foreach (var row in model.Rows)
+            {
+                if (row.Copied) s.Rect(OpKind.RoundRect, Pad - 6, y - 1, ListWidth - 2 * Pad + 12, ListRowHeight - 2, GapFill);
+                var main = row.Dim ? TextDim : TextNormal;
+                s.Put(row.Name, _normal, Pad, y, nameW, main);
+                s.Put(row.Price, _mono, priceX, y + 2, priceW, main, right);
+                s.Put(row.Range, _mono, rangeX, y + 2, rangeW, main, right);
+                s.Put(row.PerHour, _mono, volX, y + 2, volW, main, right);
+                s.Put(row.Live, _mono, liveX, y + 2, ListWidth - Pad - liveX,
+                    row.LiveTone switch { Tone.Good => TextGood, Tone.Bad => TextBad, Tone.Warn => TextWarn, _ => TextDim });
+                y += ListRowHeight;
+            }
+            y += 4;
+            foreach (var note in model.Notes)
+            {
+                s.Put(note, _normal, Pad, y, ListWidth - 2 * Pad, TextDim);
+                y += 19;
+            }
+            int height = (int)MathF.Ceiling(y + Pad - 4);
+            s.Ops.Insert(0, new Op { Kind = OpKind.RoundRect, W = ListWidth, H = height, Color = Background });
+            s.Ops.Insert(1, new Op { Kind = OpKind.Stroke, X = 0.5f, Y = 0.5f, W = ListWidth - 1, H = height - 1, Color = Border });
+            return Draw(s.Ops, ListWidth, height);
+        }
+        finally { s.Release(); }
+    }
+
+    public const int SurveyWidth = 350;
+
+    /// <summary>The survey card: see-through, one row per item with its verdict and the prices to use.</summary>
+    public PanelImage RenderSurvey(SurveyModel model)
+    {
+        const float nameW = 164, stateX = 178, stateW = 34, buyX = 212, sellX = 256, numW = 42, gainX = 298, gainW = 40;
+        const DWRITE_TEXT_ALIGNMENT right = DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_TRAILING;
+        var s = new Sheet(this);
+        try
+        {
+            float y = Pad;
+            s.Put(model.Title, _bold, Pad, y, SurveyWidth - 2 * Pad, TextNormal);
+            y += 24;
+            if (model.Rows.Count > 0)
+            {
+                s.Put("ITEM", _small, Pad, y, nameW, TextDim);
+                s.Put("BUY", _small, buyX, y, numW, TextDim, right);
+                s.Put("SELL", _small, sellX, y, numW, TextDim, right);
+                s.Put("GAP", _small, gainX, y, gainW, TextDim, right);
+                y += 18;
+            }
+            foreach (var row in model.Rows)
+            {
+                if (row.State == RowState.Next) s.Rect(OpKind.RoundRect, Pad - 6, y - 1, SurveyWidth - 2 * Pad + 12, ListRowHeight - 2, GapFill);
+                var tone = row.State switch { RowState.Yes => TextGood, RowState.No => TextBad, _ => TextDim };
+                s.Put(row.Name, _normal, Pad, y, nameW, row.State is RowState.Todo or RowState.No ? TextDim : TextNormal);
+                s.Put(row.State switch { RowState.Yes => "YES", RowState.No => "NO", RowState.Next => "\u25B6", _ => "" }, _small, stateX, y + 3, stateW, row.State == RowState.Next ? TextWarn : tone);
+                s.Put(row.Buy, _mono, buyX, y + 2, numW, row.State == RowState.Yes ? TextNormal : TextDim, right);
+                s.Put(row.Sell, _mono, sellX, y + 2, numW, row.State == RowState.Yes ? TextNormal : TextDim, right);
+                s.Put(row.Margin, _mono, gainX, y + 2, gainW, tone, right);
+                y += ListRowHeight;
+            }
+            y += 4;
+            foreach (var note in model.Notes)
+            {
+                s.Put(note, _normal, Pad, y, SurveyWidth - 2 * Pad, TextDim);
+                y += 19;
+            }
+            int height = (int)MathF.Ceiling(y + Pad - 4);
+            s.Ops.Insert(0, new Op { Kind = OpKind.RoundRect, W = SurveyWidth, H = height, Color = Argb(0xFF12141A, 0.78f) });
+            s.Ops.Insert(1, new Op { Kind = OpKind.Stroke, X = 0.5f, Y = 0.5f, W = SurveyWidth - 1, H = height - 1, Color = Border });
+            return Draw(s.Ops, SurveyWidth, height);
+        }
+        finally { s.Release(); }
+    }
+
     PanelImage Draw(List<Op> ops, int width, int height)
     {
         var screen = PInvoke.GetDC(default);

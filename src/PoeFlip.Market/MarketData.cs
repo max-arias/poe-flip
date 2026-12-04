@@ -10,6 +10,8 @@ public sealed class MarketData
 {
     readonly Dictionary<(string Item, string Money), long> _items = [];
     readonly Dictionary<string, string> _idOf = new(StringComparer.OrdinalIgnoreCase);
+    readonly Dictionary<(string Item, string Money), List<(long Items, long Money, decimal Low, decimal High, decimal ItemStock, decimal MoneyStock)>> _traded = [];
+    readonly Dictionary<string, string> _nameOf = [];
     readonly int _hours;
     readonly DateTime _newestEnd;
 
@@ -27,11 +29,50 @@ public sealed class MarketData
             foreach (var m in hour)
             {
                 foreach (var id in (string[])[m.A, m.B])
-                    if (names.TryGetValue(id, out var name)) _idOf[name] = id;
+                    if (names.TryGetValue(id, out var name)) (_idOf[name], _nameOf[id]) = (id, name);
+                Track(m);
                 Add(m.A, m.B, m.VolumeA);
                 Add(m.B, m.A, m.VolumeB);
             }
     }
+
+    /// <summary>Keeps the hour for the scanner, seen as an item priced in chaos or divine.</summary>
+    void Track(MarketHour m)
+    {
+        if (m.Low is not { } low || m.High is not { } high || m.VolumeA <= 0 || m.VolumeB <= 0) return;
+        static bool IsMoney(string id) => id is Digest.Chaos or Digest.Divine;
+        // Divine against chaos: divine is the item. Otherwise the non-money side is the item.
+        bool aIsItem = IsMoney(m.B) && (!IsMoney(m.A) || m.A == Digest.Divine);
+        bool bIsItem = !aIsItem && IsMoney(m.A) && (!IsMoney(m.B) || m.B == Digest.Divine);
+        if (!aIsItem && !bIsItem) return;
+        var key = aIsItem ? (m.A, m.B) : (m.B, m.A);
+        if (!_traded.TryGetValue(key, out var list)) _traded[key] = list = [];
+        list.Add(aIsItem ? (m.VolumeA, m.VolumeB, low, high, m.StockA, m.StockB) : (m.VolumeB, m.VolumeA, 1 / high, 1 / low, m.StockB, m.StockA));
+    }
+
+    public int Hours => _hours;
+
+    /// <summary>Chaos per divine at the volume-weighted traded price; 0 if that market did not trade.</summary>
+    public decimal ChaosPerDivine =>
+        _traded.TryGetValue((Digest.Divine, Digest.Chaos), out var d) && d.Sum(h => h.Items) > 0
+            ? (decimal)d.Sum(h => h.Money) / d.Sum(h => h.Items) : 0;
+
+    /// <summary>Every item priced in chaos or divine, summarised over the hours held.</summary>
+    public IEnumerable<PairStats> Pairs()
+    {
+        foreach (var ((item, money), hours) in _traded)
+        {
+            if (!_nameOf.TryGetValue(item, out var name) || !_nameOf.TryGetValue(money, out var moneyName)) continue;
+            long items = hours.Sum(h => h.Items), paid = hours.Sum(h => h.Money);
+            var ranges = hours.Select(h => (h.High - h.Low) / h.Low * 100m).Order().ToList();
+            // Value of the items on offer over the money offered for them, hour by hour.
+            var skew = hours.Where(h => h.MoneyStock > 0).Select(h => h.ItemStock * h.Money / h.Items / h.MoneyStock).Order().ToList();
+            yield return new PairStats(name, moneyName, hours.Count, (decimal)items / _hours, (decimal)paid / _hours, (decimal)paid / items, Median(ranges), Median(skew));
+        }
+    }
+
+    static decimal Median(List<decimal> sorted) =>
+        sorted.Count == 0 ? 0 : sorted.Count % 2 == 1 ? sorted[sorted.Count / 2] : (sorted[sorted.Count / 2 - 1] + sorted[sorted.Count / 2]) / 2;
 
     void Add(string item, string money, long volume) =>
         _items[(item, money)] = _items.GetValueOrDefault((item, money)) + volume;

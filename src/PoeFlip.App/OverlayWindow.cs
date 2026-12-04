@@ -32,6 +32,9 @@ public sealed unsafe class OverlayWindow : IDisposable
     readonly Action<int, int> _onMoved;
     HWND _hwnd, _handle, _spinner;
     readonly System.Collections.Concurrent.ConcurrentQueue<Action> _queue = new();
+    readonly Dictionary<nint, Func<uint, LPARAM, LRESULT?>> _handlers = [];
+    readonly nint _className;
+    readonly HINSTANCE _hInstance;
     int _spinPhase;
     System.Drawing.Point _spinAt;
     bool _alt, _ctrl, _shift;
@@ -46,7 +49,8 @@ public sealed unsafe class OverlayWindow : IDisposable
         (_onAltDown, _onTimer, _onClose, _onToggle, _onMoved) = (onAltDown, onTimer, onClose, onToggle, onMoved);
         s_self = this;
         var hInstance = (HINSTANCE)PInvoke.GetModuleHandle((PCWSTR)null);
-        var className = Marshal.StringToHGlobalUni("PoeFlipOverlay");
+        var className = _className = Marshal.StringToHGlobalUni("PoeFlipOverlay");
+        _hInstance = hInstance;
         var wc = new WNDCLASSEXW
         {
             cbSize = (uint)sizeof(WNDCLASSEXW),
@@ -81,6 +85,22 @@ public sealed unsafe class OverlayWindow : IDisposable
         var rid = new RAWINPUTDEVICE { usUsagePage = 1, usUsage = 6, dwFlags = RAWINPUTDEVICE_FLAGS.RIDEV_INPUTSINK, hwndTarget = _hwnd };
         if (!PInvoke.RegisterRawInputDevices(&rid, 1, (uint)sizeof(RAWINPUTDEVICE)))
             throw new InvalidOperationException("RegisterRawInputDevices failed.");
+    }
+
+    /// <summary>
+    /// A further small window that takes mouse clicks but never focus. <paramref name="handler"/> sees its
+    /// messages first and returns null for those it leaves alone.
+    /// </summary>
+    /// <param name="clickThrough">The mouse passes through to whatever is underneath (the game).</param>
+    internal HWND CreateInteractive(Func<uint, LPARAM, LRESULT?> handler, bool clickThrough = false)
+    {
+        var hwnd = PInvoke.CreateWindowEx(
+            WINDOW_EX_STYLE.WS_EX_LAYERED | WINDOW_EX_STYLE.WS_EX_NOACTIVATE | WINDOW_EX_STYLE.WS_EX_TOPMOST | WINDOW_EX_STYLE.WS_EX_TOOLWINDOW
+                | (clickThrough ? WINDOW_EX_STYLE.WS_EX_TRANSPARENT : 0),
+            (PCWSTR)(char*)_className, (PCWSTR)null, WINDOW_STYLE.WS_POPUP, 0, 0, 1, 1, default, default, _hInstance, null);
+        if (hwnd.IsNull) throw new InvalidOperationException("CreateWindowEx failed.");
+        _handlers[(nint)hwnd.Value] = handler;
+        return hwnd;
     }
 
     /// <summary>Starts (or restarts) the single one-shot timer that ends in <c>onTimer</c>.</summary>
@@ -202,7 +222,7 @@ public sealed unsafe class OverlayWindow : IDisposable
         PInvoke.SetWindowPos(_handle, default, x + _width - HandleW - HandleInset, y + HandleInset, 0, 0, Flags);
     }
 
-    static void Present(HWND hwnd, PanelImage image, int x, int y)
+    internal static void Present(HWND hwnd, PanelImage image, int x, int y)
     {
         var screen = PInvoke.GetDC(default);
         var mem = PInvoke.CreateCompatibleDC(screen);
@@ -237,6 +257,12 @@ public sealed unsafe class OverlayWindow : IDisposable
         try
         {
             if (self is not null && hwnd == self._handle && self.OnHandleMessage(msg, lParam) is { } handled) return handled;
+            if (self is not null && self._handlers.TryGetValue((nint)hwnd.Value, out var handler))
+            {
+                if (msg == WM_MOUSEACTIVATE) return (LRESULT)3;      // MA_NOACTIVATE: the game keeps focus
+                if (handler(msg, lParam) is { } done) return done;
+                return PInvoke.DefWindowProc(hwnd, msg, wParam, lParam);   // closing one of these must not quit the app
+            }
             switch (msg)
             {
                 case WM_INPUT:
