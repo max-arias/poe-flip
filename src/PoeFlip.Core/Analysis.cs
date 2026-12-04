@@ -1,3 +1,5 @@
+using static System.FormattableString;
+
 namespace PoeFlip.Core;
 
 public sealed record AnalysisSettings
@@ -17,11 +19,15 @@ public sealed record AnalysisSettings
     public decimal Budget { get; init; } = 500m;
     /// <summary>7-day trend at or below this is "falling hard".</summary>
     public decimal FallingTrendPct { get; init; } = -25m;
+    /// <summary>Fewer items traded per hour than this is too slow to call a go.</summary>
+    public decimal MinItemsPerHour { get; init; } = 10m;
+    /// <summary>Share of the hourly volume assumed to pass through my orders, for the profit-per-hour estimate.</summary>
+    public decimal CaptureShare { get; init; } = 0.1m;
 }
 
 public enum Verdict { Go, Marginal, Skip, NoData }
 
-public enum WarningKind { ThinAsk, ThinBid, InsideSpread, LowballsIgnored, FallingTrend, Overbidding, Underasking }
+public enum WarningKind { ThinAsk, ThinBid, InsideSpread, LowballsIgnored, FallingTrend, Overbidding, Underasking, NoTrades, SlowTrades }
 
 public sealed record Warning(WarningKind Kind, string Message);
 
@@ -43,7 +49,9 @@ public sealed record Analysis(
     OrderEntry? Sell,
     IReadOnlyList<Level> Asks,
     IReadOnlyList<Level> Bids,
-    IReadOnlyList<Warning> Warnings);
+    IReadOnlyList<Warning> Warnings,
+    decimal? ItemsPerHour = null,
+    decimal? ProfitPerHour = null);
 
 public static class Analyser
 {
@@ -52,7 +60,8 @@ public static class Analyser
     /// The Market Ratio shown in game is never used: it is the marginal price for the typed amount.
     /// </summary>
     /// <param name="trendPct">Optional 7-day price change of the item, in percent.</param>
-    public static Analysis Analyse(Book book, AnalysisSettings? settings = null, decimal? trendPct = null, OrderCard? card = null)
+    /// <param name="itemsPerHour">Optional recent traded volume of the pair, in items per hour. A wide spread nobody trades through is not a flip.</param>
+    public static Analysis Analyse(Book book, AnalysisSettings? settings = null, decimal? trendPct = null, OrderCard? card = null, decimal? itemsPerHour = null)
     {
         var s = settings ?? new AnalysisSettings();
         var warnings = new List<Warning>();
@@ -60,22 +69,22 @@ public static class Analyser
         var asks = DropLowballs(book.Asks, s, out var askNoise);
         var bids = DropLowballs(book.Bids, s, out var bidNoise);
         if (askNoise + bidNoise > 0)
-            warnings.Add(new(WarningKind.LowballsIgnored, $"{askNoise + bidNoise} lowball line(s) ignored"));
+            warnings.Add(new(WarningKind.LowballsIgnored, Invariant($"{askNoise + bidNoise} lowball line(s) ignored")));
 
         var bestAsk = asks.FirstOrDefault(l => !l.Aggregate);
         var bestBid = bids.FirstOrDefault(l => !l.Aggregate);
 
         if (trendPct is { } t && t <= s.FallingTrendPct)
-            warnings.Add(new(WarningKind.FallingTrend, $"7-day trend {t:0.#}%"));
+            warnings.Add(new(WarningKind.FallingTrend, Invariant($"7-day trend {t:0.#}%")));
         if (card is not null && CheckCard(card, s.Step) is { } cardWarning) warnings.Add(cardWarning);
 
         if (bestAsk is null || bestBid is null)
-            return new Analysis(bestBid, bestAsk, null, null, null, null, Verdict.NoData, null, null, asks, bids, warnings);
+            return new Analysis(bestBid, bestAsk, null, null, null, null, Verdict.NoData, null, null, asks, bids, warnings, itemsPerHour);
 
         if (bestAsk.Items <= s.ThinItems)
-            warnings.Add(new(WarningKind.ThinAsk, $"Only {bestAsk.Items:0.#} item(s) at the best ask {bestAsk.Price:0.##}"));
+            warnings.Add(new(WarningKind.ThinAsk, Invariant($"Only {bestAsk.Items:0.#} item(s) at the best ask {bestAsk.Price:0.##}")));
         if (bestBid.Items <= s.ThinItems)
-            warnings.Add(new(WarningKind.ThinBid, $"Only {bestBid.Items:0.#} item(s) wanted at the best bid {bestBid.Price:0.##}"));
+            warnings.Add(new(WarningKind.ThinBid, Invariant($"Only {bestBid.Items:0.#} item(s) wanted at the best bid {bestBid.Price:0.##}")));
 
         var step = StepFor(bestBid.Price, s);
         var buy = Math.Round(bestBid.Price + step, 2);
@@ -85,9 +94,24 @@ public static class Analyser
 
         var verdict = margin >= s.GoMarginPct ? Verdict.Go : margin >= s.MarginalMarginPct ? Verdict.Marginal : Verdict.Skip;
 
+        if (itemsPerHour is { } volume && verdict != Verdict.Skip)
+        {
+            if (volume <= 0)
+            {
+                verdict = Verdict.Skip;
+                warnings.Add(new(WarningKind.NoTrades, "No trades in the last hours: the spread is not being crossed"));
+            }
+            else if (volume < s.MinItemsPerHour)
+            {
+                verdict = Verdict.Marginal;
+                warnings.Add(new(WarningKind.SlowTrades, Invariant($"Slow: {volume:0.#} item(s) traded per hour")));
+            }
+        }
+        decimal? perHour = itemsPerHour is { } v && profit > 0 ? Math.Round(profit * v * s.CaptureShare, 1) : null;
+
         if (verdict != Verdict.Go && SpreadBehindTop(asks, bids, s) is { } behind)
             warnings.Add(new(WarningKind.InsideSpread,
-                $"Someone is already inside the spread (bid {bestBid.Price:0.##} vs ask {bestAsk.Price:0.##}); behind them it is {behind.Bid:0.##} / {behind.Ask:0.##}"));
+                Invariant($"Someone is already inside the spread (bid {bestBid.Price:0.##} vs ask {bestAsk.Price:0.##}); behind them it is {behind.Bid:0.##} / {behind.Ask:0.##}")));
 
         OrderEntry? buyEntry = null, sellEntry = null;
         if (profit > 0)
@@ -97,7 +121,7 @@ public static class Analyser
             sellEntry = Entry(sell, items, book, buying: false);
         }
 
-        return new Analysis(bestBid, bestAsk, buy, sell, profit, margin, verdict, buyEntry, sellEntry, asks, bids, warnings);
+        return new Analysis(bestBid, bestAsk, buy, sell, profit, margin, verdict, buyEntry, sellEntry, asks, bids, warnings, itemsPerHour, perHour);
     }
 
     /// <summary>Warns when my own order is priced well past the next order on my side.</summary>
@@ -110,9 +134,9 @@ public static class Analyser
         return card.Side switch
         {
             OrderSide.Buying when mine > theirs + step =>
-                new(WarningKind.Overbidding, $"Your bid {mine:0.##} is {mine - theirs:0.##} above the next buyer ({theirs:0.##})"),
+                new(WarningKind.Overbidding, Invariant($"Your bid {mine:0.##} is {mine - theirs:0.##} above the next buyer ({theirs:0.##})")),
             OrderSide.Selling when mine < theirs - step =>
-                new(WarningKind.Underasking, $"Your ask {mine:0.##} is {theirs - mine:0.##} below the next seller ({theirs:0.##})"),
+                new(WarningKind.Underasking, Invariant($"Your ask {mine:0.##} is {theirs - mine:0.##} below the next seller ({theirs:0.##})")),
             _ => null,
         };
     }

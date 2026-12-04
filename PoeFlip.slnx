@@ -1,6 +1,8 @@
 <Solution>
   <Project Path="src/PoeFlip.Vision/PoeFlip.Vision.csproj" />
+  <Project Path="src/PoeFlip.Market/PoeFlip.Market.csproj" />
   <Project Path="src/PoeFlip.WinOcr/PoeFlip.WinOcr.csproj" />
+  <Project Path="src/PoeFlip.App/PoeFlip.App.csproj" />
   <Project Path="tests/PoeFlip.Tests/PoeFlip.Tests.csproj" />
   <Folder Name="/src/">
     <Project Path="src/PoeFlip.Core/PoeFlip.Core.csproj" />

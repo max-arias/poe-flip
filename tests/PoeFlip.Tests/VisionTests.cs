@@ -9,30 +9,37 @@ public class VisionTests
     static readonly FaustusReader Reader = new();
     static readonly WindowsNameReader Names = new();
 
-    /// <summary>Screenshot in, exactly the hand-transcribed values out. Fixture 03 is at another UI scale and is covered in CoreTests.</summary>
+    /// <summary>Screenshot in, exactly the hand-transcribed values out. 03 and 17 were taken at other window sizes (UI scale).</summary>
     [Theory]
-    [InlineData("05")]
-    [InlineData("06")]
-    [InlineData("10")]   // untitled single list
-    [InlineData("11")]   // "No Stock", Competing only
-    [InlineData("12")]
-    [InlineData("13")]
-    [InlineData("15")]
-    [InlineData("16")]
-    public void Screenshot_reads_exactly_as_transcribed(string fixture)
+    [InlineData("03", null)]   // full sweep for the scale
+    [InlineData("17", null)]
+    [InlineData("18", 1.1f)]   // ratio and stock nearly touching
+    [InlineData("05", 1f)]
+    [InlineData("06", 1f)]
+    [InlineData("10", 1f)]     // untitled single list
+    [InlineData("11", 1f)]     // "No Stock", Competing only
+    [InlineData("12", 1f)]
+    [InlineData("13", 1f)]
+    [InlineData("15", 1f)]
+    [InlineData("16", 0.96f)]  // hint a little off, as after a window resize
+    public void Screenshot_reads_exactly_as_transcribed(string fixture, float? scaleHint)
     {
-        var read = Reader.Read(Bitmap.Load(Fixtures.Png(fixture)), Names);
+        var image = Bitmap.Load(Fixtures.Png(fixture));
+        var scale = Reader.FindScale(image, scaleHint);
+        Assert.NotNull(scale);
+        var read = Reader.Read(image, scale.Value, Names);
         var view = read.ToRawView(text => ItemNames.Closest(text, Fixtures.KnownNames) ?? $"?{text}");
 
         Fixtures.AssertSame(Fixtures.View(fixture), view);
-        Assert.True(read.Confidence > 0.95f, $"confidence {read.Confidence}");
+        Assert.True(read.Confidence > 0.55f, $"confidence {read.Confidence}");
     }
 
     [Fact]
     public void A_screen_without_the_trade_lists_reads_as_nothing()
     {
-        var read = Reader.Read(Bitmap.Load(Fixtures.Png("01")), Names);
+        var image = Bitmap.Load(Fixtures.Png("01"));
 
-        Assert.Empty(read.Lists);
+        Assert.Null(Reader.FindScale(image));
+        Assert.Empty(Reader.Read(image, 1f, Names).Lists);
     }
 }

@@ -26,6 +26,29 @@ public sealed class Template
 
     public static Template FromBitmap(Bitmap b) => new(b.Width, b.Height, b.Gray);
 
+    /// <summary>The bitmap's luma resampled by <paramref name="scale"/> (bilinear), as a template.</summary>
+    public static Template FromBitmap(Bitmap b, float scale)
+    {
+        int w = Math.Max(2, (int)MathF.Round(b.Width * scale)), h = Math.Max(2, (int)MathF.Round(b.Height * scale));
+        if (w == b.Width && h == b.Height) return FromBitmap(b);
+        var src = b.Gray;
+        var g = new byte[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            float fy = Math.Clamp((y + 0.5f) * b.Height / h - 0.5f, 0, b.Height - 1);
+            int y0 = (int)fy, y1 = Math.Min(y0 + 1, b.Height - 1);
+            for (int x = 0; x < w; x++)
+            {
+                float fx = Math.Clamp((x + 0.5f) * b.Width / w - 0.5f, 0, b.Width - 1);
+                int x0 = (int)fx, x1 = Math.Min(x0 + 1, b.Width - 1);
+                float top = src[y0 * b.Width + x0] * (1 - (fx - x0)) + src[y0 * b.Width + x1] * (fx - x0);
+                float bottom = src[y1 * b.Width + x0] * (1 - (fx - x0)) + src[y1 * b.Width + x1] * (fx - x0);
+                g[y * w + x] = (byte)(top * (1 - (fy - y0)) + bottom * (fy - y0) + 0.5f);
+            }
+        }
+        return new Template(w, h, g);
+    }
+
     /// <summary>Half-size copy (2x2 box average) for the coarse search pass.</summary>
     public Template Half()
     {
@@ -107,12 +130,35 @@ public static class TemplateMatch
     }
 
     /// <summary>Best score of the template inside a small search window (clipped to the image).</summary>
-    public static float BestIn(Bitmap image, Template t, int x0, int y0, int x1, int y1)
+    public static float BestIn(Bitmap image, Template t, int x0, int y0, int x1, int y1) =>
+        BestIn(image.Gray, image.Width, image.Height, t, x0, y0, x1, y1).Score;
+
+    /// <summary>Best placement of the template with its top-left inside the window (clipped to the plane).</summary>
+    public static (int X, int Y, float Score) BestIn(ReadOnlySpan<byte> gray, int width, int height, Template t, int x0, int y0, int x1, int y1)
     {
-        float best = -1;
-        for (int y = Math.Max(0, y0); y <= Math.Min(y1, image.Height - t.Height); y++)
-            for (int x = Math.Max(0, x0); x <= Math.Min(x1, image.Width - t.Width); x++)
-                best = MathF.Max(best, Score(image.Gray, image.Width, x, y, t));
+        var best = (X: 0, Y: 0, Score: -1f);
+        for (int y = Math.Max(0, y0); y <= Math.Min(y1, height - t.Height); y++)
+            for (int x = Math.Max(0, x0); x <= Math.Min(x1, width - t.Width); x++)
+            {
+                var sc = Score(gray, width, x, y, t);
+                if (sc > best.Score) best = (x, y, sc);
+            }
         return best;
+    }
+
+    /// <summary>Box-averaged copy of a gray plane, <paramref name="factor"/> times smaller each way.</summary>
+    public static byte[] Shrink(ReadOnlySpan<byte> gray, int width, int height, int factor, out int w, out int h)
+    {
+        w = width / factor; h = height / factor;
+        var small = new byte[w * h];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int sum = 0;
+                for (int dy = 0; dy < factor; dy++)
+                    for (int dx = 0; dx < factor; dx++) sum += gray[(y * factor + dy) * width + x * factor + dx];
+                small[y * w + x] = (byte)(sum / (factor * factor));
+            }
+        return small;
     }
 }

@@ -45,6 +45,9 @@ public sealed class Bitmap
         return new Bitmap(width, height, rgb);
     }
 
+    /// <summary>Raw pixels, 3 bytes per pixel, row by row.</summary>
+    public ReadOnlySpan<byte> Rgb => _rgb;
+
     public bool Contains(int x, int y) => (uint)x < (uint)Width && (uint)y < (uint)Height;
 
     public (byte R, byte G, byte B) this[int x, int y]

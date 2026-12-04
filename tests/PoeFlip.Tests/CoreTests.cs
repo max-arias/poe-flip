@@ -118,4 +118,36 @@ public class CoreTests
         Assert.Equal("Tattoo of the Arohongui Warmonger", ItemNames.Closest("Tattoo of the Arohongui Warm0nger", Fixtures.KnownNames));
         Assert.Null(ItemNames.Closest("Place Order", Fixtures.KnownNames));
     }
+
+    [Fact]
+    public void A_wide_spread_that_nobody_trades_through_is_not_a_go()
+    {
+        var book = Books.FromView(Fixtures.View("15"));
+        Assert.Equal(Verdict.Go, Analyser.Analyse(book, itemsPerHour: 200).Verdict);
+
+        var slow = Analyser.Analyse(book, itemsPerHour: 3);
+        Assert.Equal(Verdict.Marginal, slow.Verdict);
+        Assert.Contains(slow.Warnings, w => w.Kind == WarningKind.SlowTrades);
+
+        var dead = Analyser.Analyse(book, itemsPerHour: 0);
+        Assert.Equal(Verdict.Skip, dead.Verdict);
+        Assert.Contains(dead.Warnings, w => w.Kind == WarningKind.NoTrades);
+    }
+
+    [Fact]
+    public void Hourly_digests_average_into_items_per_hour_by_display_name()
+    {
+        const string hour = """
+            {"next_change_id":1,"markets":[
+              {"league":"Covens","market_pair":["T","C"],"volume_traded":{"T":30,"C":1500}},
+              {"league":"Standard","market_pair":["T","C"],"volume_traded":{"T":999,"C":1}}]}
+            """;
+        var names = new Dictionary<string, string> { ["T"] = "Tattoo", ["C"] = "Chaos Orb", ["D"] = "Divine Orb" };
+        var parsed = PoeFlip.Market.Digest.Parse(System.Text.Encoding.UTF8.GetBytes(hour))["Covens"];
+        var now = new DateTime(2026, 12, 4, 12, 30, 0, DateTimeKind.Utc);
+        var market = new PoeFlip.Market.MarketData("Covens", [parsed, []], names, now.AddMinutes(-30));
+
+        Assert.Equal(15m, market.Volume("Tattoo", "Chaos Orb", now)!.ItemsPerHour);   // 30 over two hours
+        Assert.Null(market.Volume("Tattoo", "Divine Orb", now));                       // divine never seen: unknown, not zero
+    }
 }

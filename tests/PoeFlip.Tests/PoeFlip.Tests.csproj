@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net11.0-windows10.0.19041.0</TargetFramework>
@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\PoeFlip.Core\PoeFlip.Core.csproj" />
+    <ProjectReference Include="..\..\src\PoeFlip.Market\PoeFlip.Market.csproj" />
     <ProjectReference Include="..\..\src\PoeFlip.Vision\PoeFlip.Vision.csproj" />
     <ProjectReference Include="..\..\src\PoeFlip.WinOcr\PoeFlip.WinOcr.csproj" />
   </ItemGroup>
