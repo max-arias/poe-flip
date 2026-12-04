@@ -1,0 +1,121 @@
+using PoeFlip.Core;
+
+namespace PoeFlip.Tests;
+
+public class CoreTests
+{
+    [Fact]
+    public void Dot_is_decimal_in_ratios_and_thousands_in_stock()
+    {
+        var list = FaustusText.ParseList([("1:27.50", "3.000"), ("1 : 33.33", "43.886"), ("<1:71", "209")]);
+
+        Assert.Equal([new TradeRow(new Ratio(1, 27.5m), 3000), new TradeRow(new Ratio(1, 33.33m), 43886)], list.Rows);
+        Assert.Equal(new AggregateRow('<', new Ratio(1, 71), 209), list.Aggregate);
+    }
+
+    [Fact]
+    public void Fixture_15_gives_the_expected_analysis()
+    {
+        var a = Analyser.Analyse(Books.FromView(Fixtures.View("15")));
+        var e = Fixtures.Entry("15").GetProperty("expected_analysis");
+
+        Assert.Equal(e.GetProperty("best_bid_chaos").GetDecimal(), a.BestBid!.Price);
+        Assert.Equal(e.GetProperty("best_bid_depth_items").GetDecimal(), a.BestBid.Items);
+        Assert.Equal(e.GetProperty("best_ask_chaos").GetDecimal(), a.BestAsk!.Price);
+        Assert.Equal(e.GetProperty("best_ask_depth_items").GetDecimal(), a.BestAsk.Items);
+        Assert.Equal(e.GetProperty("suggested_buy").GetDecimal(), a.SuggestedBuy);
+        Assert.Equal(e.GetProperty("suggested_sell").GetDecimal(), a.SuggestedSell);
+        Assert.Equal(e.GetProperty("profit_per_item").GetDecimal(), a.ProfitPerItem);
+        Assert.Equal(e.GetProperty("margin_pct").GetDecimal(), a.MarginPct);
+        Assert.Equal(Verdict.Go, a.Verdict);
+        // The 1:3 and 1:2 bids are lowballs; the best ask has only 4 items.
+        Assert.Contains(a.Warnings, w => w.Kind == WarningKind.LowballsIgnored);
+        Assert.Contains(a.Warnings, w => w.Kind == WarningKind.ThinAsk);
+        Assert.DoesNotContain(a.Bids, l => l.Price < 25);
+        // Exact amounts to type keep the suggested prices.
+        Assert.Equal(51m, (decimal)a.Buy!.HaveAmount / a.Buy.WantAmount);
+        Assert.Equal(67m, (decimal)a.Sell!.WantAmount / a.Sell.HaveAmount);
+        Assert.Equal("Chaos Orb", a.Buy.Have);
+    }
+
+    [Fact]
+    public void Buying_and_selling_views_of_one_pair_give_the_same_book()
+    {
+        // Available on one side is Competing on the other.
+        Book buy = Books.FromView(Fixtures.View("15")), sell = Books.FromView(Fixtures.View("16"));
+
+        Assert.Equal(buy.Item, sell.Item);
+        Assert.Equal(buy.Asks, sell.Asks);
+        Assert.Equal(buy.Bids, sell.Bids);
+        Assert.Equal(buy.Asks, Books.Merge(buy, sell).Asks);
+
+        // Fixtures 12/13 were taken moments apart (one stock changed), so only the prices must agree.
+        Book b12 = Books.FromView(Fixtures.View("12")), b13 = Books.FromView(Fixtures.View("13"));
+        Assert.Equal(b12.Asks.Select(l => l.Price), b13.Asks.Select(l => l.Price));
+        Assert.Equal(b12.Bids.Select(l => l.Price), b13.Bids.Select(l => l.Price));
+    }
+
+    [Fact]
+    public void Cheap_items_quoted_as_items_per_chaos_normalise_to_price_per_item()
+    {
+        var book = Books.FromView(Fixtures.View("03"));   // 1 chaos : 1.32 scouring
+
+        Assert.Equal("Orb of Scouring", book.Item);
+        Assert.Equal(0.758m, Math.Round(book.Bids[0].Price, 3));
+        Assert.Equal(12540m, Math.Round(book.Bids[0].Items));       // 9.500 chaos of buyers at 0.758
+        Assert.Equal(0.769m, Math.Round(book.Asks[0].Price, 3));    // 1 : 1.30, stock already in items
+        Assert.Equal(13449m, book.Asks[0].Items);
+    }
+
+    [Fact]
+    public void One_sided_books_are_read_but_not_tradeable()
+    {
+        // Fixture 10: untitled single list = Available (divine buyers). Fixture 11: same orders seen as Competing.
+        Book selling = Books.FromView(Fixtures.View("10")), buying = Books.FromView(Fixtures.View("11"));
+
+        Assert.Empty(selling.Asks);
+        Assert.Equal(0.4m, selling.Bids[0].Price);                   // 1 divine : 2.5 embers
+        Assert.Equal(selling.Bids, buying.Bids);
+        Assert.Equal(Verdict.NoData, Analyser.Analyse(selling).Verdict);
+    }
+
+    [Fact]
+    public void An_order_already_inside_the_spread_is_called_out()
+    {
+        // Fixture 12: bid 24.5 against ask 25, with the next bid at 21.
+        var a = Analyser.Analyse(Books.FromView(Fixtures.View("12")));
+
+        Assert.Equal(Verdict.Skip, a.Verdict);
+        Assert.Contains(a.Warnings, w => w.Kind == WarningKind.InsideSpread);
+        Assert.Null(a.Buy);
+    }
+
+    [Fact]
+    public void Own_order_far_above_the_next_buyer_is_overbidding()
+    {
+        // Fixture 15's order card: bidding 27.92 when the next buyer is at 23.
+        var card = new OrderCard(OrderSide.Buying, 0, 670, 24, new Ratio(27.92m, 1), new Ratio(23, 1));
+
+        Assert.Equal(WarningKind.Overbidding, Analyser.CheckCard(card, step: 1)!.Kind);
+        Assert.Null(Analyser.CheckCard(card with { YourRatio = new Ratio(23.5m, 1) }, step: 1));
+    }
+
+    [Theory]
+    [InlineData(24.5, 500)]
+    [InlineData(51, 500)]
+    [InlineData(0.758, 100)]
+    public void Amounts_to_type_are_whole_and_keep_the_price(double price, double budget)
+    {
+        var (items, money) = Analyser.Amounts((decimal)price, (decimal)budget);
+
+        Assert.True(items > 0 && money > 0 && money <= (decimal)budget);
+        Assert.Equal((double)price, (double)money / items, 0.005);
+    }
+
+    [Fact]
+    public void Ocr_names_snap_to_the_known_list()
+    {
+        Assert.Equal("Tattoo of the Arohongui Warmonger", ItemNames.Closest("Tattoo of the Arohongui Warm0nger", Fixtures.KnownNames));
+        Assert.Null(ItemNames.Closest("Place Order", Fixtures.KnownNames));
+    }
+}

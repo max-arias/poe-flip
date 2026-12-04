@@ -1,0 +1,265 @@
+type,name,price,vol_day,chaos_vol,div_vol,swing7,trend7,div_implied,divgap,score
+Fragment,The Black Barya,2112,1715411,351674,1363737,18.3,119.4,2277.18,-7.3,239.7
+Currency,Stacked Deck,3.76,3328368,739332,2589036,8.3,35.3,4.19,-10.2,151.4
+Fragment,Simulacrum,301.1,519241,200810,318431,16.5,46.7,348.3,-13.6,118.9
+Fragment,Voidborn Reliquary Key,626.9,1153174,291695,861479,11.0,35.1,707.2,-11.4,118.1
+Currency,Reflecting Mist,1709,181348,20217,161131,27.7,188.3,1700.82,0.5,118.0
+Fragment,Reality Fragment,155.2,843622,161754,681868,11.0,15.6,169.9,-8.7,101.0
+Fragment,Decaying Fragment,138.8,666037,249577,416460,12.3,24.7,159.74,-13.1,100.4
+Fragment,Valdo's Puzzle Box,203.1,2434889,660646,1774243,5.6,38.1,212.16,-4.3,87.4
+Currency,Maven's Chisel of Procurement,302.1,286550,139360,147190,15.7,24.9,327.08,-7.6,84.0
+Currency,Orb of Conflict,248.1,219836,88325,131511,17.0,90.6,243.98,1.7,79.7
+Tattoo,Tattoo of the Arohongui Shaman,1787,613997,47665,566332,9.7,-8.7,2185.25,-18.2,76.0
+Currency,Tempering Orb,993.2,235902,27643,208259,14.4,29.2,993.62,-0.0,69.9
+Currency,Soul Core of Finesse,2417,353919,7252,346667,11.7,85.5,2883.61,-16.2,69.6
+Currency,Maven's Chisel of Avarice,542.1,407952,182510,225442,10.8,40.7,581.67,-6.8,69.0
+Currency,Soul Core of Instability,847.8,261213,28402,232811,13.2,54.7,954.72,-11.2,67.5
+Fragment,Royal Visage,362.6,162793,76760,86033,16.0,29.4,344.76,5.2,64.6
+Currency,Ancient Orb,10.68,399266,151365,247901,9.4,4.9,11.99,-10.9,59.4
+Currency,Fracturing Orb,1394,821582,167271,654311,6.3,43.1,1481.58,-5.9,57.1
+Currency,Tailoring Orb,817.5,277806,29021,248785,10.5,41.2,857.48,-4.7,55.3
+Currency,Awakener's Orb,396.9,103928,53853,50075,16.5,98.8,470.29,-15.6,53.2
+Fragment,Devouring Fragment,197.1,682755,203988,478767,6.1,15.8,205.09,-3.9,50.4
+Currency,Veiled Exalted Orb,665.6,116914,45264,71650,13.0,85.2,813.28,-18.2,44.5
+DivinationCard,The Doctor,1888,571494,5663,565831,14.4,-43.8,2151.66,-12.3,43.5
+Currency,Tainted Divine Teardrop,952.9,49861,8893,40968,19.5,97.4,1306.55,-27.1,43.5
+Resonator,Prime Chaotic Resonator,461.4,133204,40834,92370,11.3,46.8,521.56,-11.5,41.2
+Essence,Deafening Essence of Scorn,25.06,250614,64018,186596,8.2,48.8,29.03,-13.7,41.1
+Fossil,Hollow Fossil,306.7,73336,32456,40880,14.2,-10.8,330.62,-7.2,38.5
+Essence,Deafening Essence of Rage,10.82,70802,26297,44505,14.4,44.1,12.65,-14.4,38.3
+Currency,Orb of Remembrance,159.9,66771,36561,30210,14.7,20.4,180.34,-11.3,38.0
+Currency,Soul Core of Intellect,2432,231148,7297,223851,7.8,48.0,2964.94,-18.0,37.5
+Fragment,Blazing Fragment,53.59,164524,83295,81229,9.0,48.8,62.39,-14.1,36.5
+DivinationCard,Seven Years Bad Luck,769.9,160612,51324,109288,9.0,78.4,793.83,-3.0,36.1
+Currency,Tainted Catalyst,49.54,77795,40069,37726,12.7,127.8,54.58,-9.2,35.4
+Currency,Maven's Chisel of Divination,89.52,30709,24962,5747,20.1,10.4,106.73,-16.1,35.2
+Currency,Foulborn Exalted Orb,26.78,143712,79725,63987,9.2,39.6,32.85,-18.5,34.9
+Essence,Deafening Essence of Contempt,10.35,102449,32450,69999,10.7,42.2,14.12,-26.7,34.2
+Fossil,Faceted Fossil,325.9,48339,20693,27646,15.4,151.3,420.78,-22.5,33.9
+Essence,Deafening Essence of Zeal,15.16,121537,42548,78989,9.4,0.9,17.34,-12.6,32.8
+Fossil,Fractured Fossil,194.7,37078,14767,22311,16.9,17.4,228.07,-14.6,32.5
+Currency,Dextral Catalyst,164.4,163819,56742,107077,8.0,39.6,196.25,-16.2,32.4
+Currency,Exceptional Eldritch Ichor,101.8,65180,24949,40231,12.6,72.3,138.77,-26.6,32.2
+Currency,Originator's Exalted Orb,17.26,179698,115859,63839,7.4,-15.5,16.92,2.0,31.4
+Fossil,Corroded Fossil,24.91,28917,12795,16122,18.3,64.4,27.72,-10.1,31.1
+Currency,Grand Eldritch Ember,10.03,128739,60832,67907,8.6,34.6,10.84,-7.5,30.9
+Fragment,Cursed Poppet,512.5,283783,82774,201009,5.8,4.5,563.99,-9.1,30.9
+Fragment,Zorath's Eye of the Inevitable,1323,95608,15440,80168,9.9,-18.4,1354.29,-2.3,30.6
+Fragment,Synthesising Fragment,17.54,39723,31529,8194,15.0,157.2,17.56,-0.1,29.9
+Omen,Omen of Trichromatism,76.17,35414,24538,10876,14.9,83.9,84.17,-9.5,28.0
+Fragment,Echo of Reverence,333.5,130797,83757,47040,7.7,35.1,357.14,-6.6,27.8
+Currency,Eldritch Chaos Orb,28.75,139085,73801,65284,7.4,49.0,30.34,-5.2,27.6
+Currency,Eldritch Orb of Annulment,18.52,83701,42880,40821,9.5,28.3,31.24,-40.7,27.5
+Fragment,An Audience With The King,44.87,62386,44997,17389,10.9,-0.5,48.07,-6.7,27.2
+Currency,Exceptional Eldritch Ember,84.56,69878,18152,51726,9.9,70.0,106.59,-20.7,26.2
+Oil,Prismatic Oil,1640,99556,30058,69498,8.3,16.7,1635.4,0.3,26.2
+Currency,Maven's Chisel of Proliferation,88.62,44076,38122,5954,12.5,23.1,84.63,4.7,26.2
+Currency,Primordial Exalted Orb,37.59,47657,31358,16299,11.8,79.9,36.63,2.6,25.8
+Fragment,Zorath's Eye of Authority,51.0,3873.8,3638,235.8,41.2,26.7,176.8,-71.2,25.6
+DivinationCard,Love Through Ice,1227,63158,6952,56206,10.1,31.7,1472.74,-16.7,25.4
+Oil,Golden Oil,161.5,65210,49530,15680,9.8,31.1,147.2,9.7,25.0
+Currency,Tainted Exalted Orb,44.64,24581,10728,13853,15.8,73.3,81.06,-44.9,24.8
+Essence,Deafening Essence of Woe,10.98,70532,27000,43532,9.3,50.4,12.1,-9.2,24.7
+Tattoo,Tattoo of the Tukohama Warcaller,95.06,7127,5830,1297,28.8,213.8,172.88,-45.0,24.3
+Tattoo,Tattoo of the Valako Shieldbearer,642.5,90812,30303,60509,7.9,-2.1,680.68,-5.6,23.8
+AllflameEmber,Allflame Ember of Propagation,197.6,29719,17488,12231,13.8,23.0,198.02,-0.2,23.8
+Fragment,Cosmic Fragment,160.5,60517,46370,14147,9.4,33.9,206.86,-22.4,23.1
+Currency,Sinistral Catalyst,44.63,25770,20082,5688,14.4,-21.3,50.03,-10.8,23.1
+AllflameEmber,Allflame Ember of the Gilded,105.8,22498,11976,10522,14.5,23.4,178.57,-40.8,21.7
+DivinationCard,Mawr Blaidd,289.2,40105,8627,31478,10.8,82.6,454.38,-36.4,21.6
+Essence,Essence of Horror,13.55,70991,23480,47511,8.0,43.8,15.11,-10.3,21.3
+Tattoo,Tattoo of the Ramako Shaman,249.2,22128,13168,8960,14.1,31.9,332.38,-25.0,21.0
+Essence,Deafening Essence of Spite,8.67,41713,17368,24345,10.0,37.4,10.07,-13.9,20.4
+Omen,Omen of Amelioration,92.05,94159,81161,12998,6.5,26.8,107.55,-14.4,19.9
+DivinationCard,Unchained,16.22,2298,2298,0,41.2,66.7,,,19.8
+Fragment,Zorath's Eye of the Endless,24.76,1927.3,1721,206.3,43.2,236.4,51.57,-52.0,19.0
+Fragment,Syndicate Medallion,519.7,108721,44263,64458,5.7,-6.4,592.28,-12.3,18.8
+Fragment,The Maven's Writ,34.45,17582,15725,1857,14.0,89.4,37.0,-6.9,18.6
+DivinationCard,Desecrated Virtue,638.3,8689.2,319.2,8370,19.9,54.1,929.97,-31.4,18.5
+AllflameEmber,Allflame Ember of the Ethereal,209.9,22308,13083,9225,12.1,6.9,235.14,-10.7,18.1
+DivinationCard,Matryoshka,30.38,17044,11326,5718,13.8,71.9,39.69,-23.5,18.0
+Fossil,Shuddering Fossil,33.89,36541,15350,21191,9.3,20.9,38.14,-11.1,17.8
+Fossil,Dense Fossil,13.8,33588,14489,19099,9.7,1.4,13.99,-1.4,17.8
+Essence,Deafening Essence of Loathing,8.76,44200,17556,26644,8.4,30.9,10.3,-15.0,17.7
+Fragment,Timeless Maraketh Emblem,24.43,21947,19294,2653,11.6,19.0,26.22,-6.8,17.2
+Currency,Fertile Catalyst,7.02,18385,13787,4598,12.7,-21.5,7.17,-2.1,17.2
+Currency,Prismatic Catalyst,17.3,56861,36701,20160,7.0,-7.5,16.13,7.2,16.7
+DivinationCard,Apocalypse,310.4,8613,2070,6543,17.8,43.4,440.23,-29.5,16.5
+Fragment,Timeless Karui Emblem,10.27,10807,8980,1827,15.4,-6.5,16.48,-37.7,16.0
+Oil,Silver Oil,58.53,21143,17842,3301,10.7,49.7,49.26,18.8,15.6
+AllflameEmber,Allflame Ember of the Multitude,55.68,7409.0,6849,560.0,18.1,-4.6,139.97,-60.2,15.6
+Tattoo,Tattoo of the Ngamahu Firewalker,149.1,59600,42181,17419,6.3,14.8,171.02,-12.8,15.4
+Runegraft,Runegraft of the Fortress,848.8,100101,43571,56530,12.2,-34.3,841.57,0.9,15.4
+DeliriumOrb,Diviner's Delirium Orb,35.62,33981,27792,6189,8.3,36.7,35.55,0.2,15.3
+DivinationCard,The Lake,166.7,3037.4,2389,648.4,27.6,174.9,185.64,-10.2,15.2
+Currency,Maven's Chisel of Threads,19.36,6781.4,6074,707.4,18.3,43.1,24.52,-21.1,15.1
+Fragment,Sacred Blossom,54.54,16322,14436,1886,11.8,21.4,59.55,-8.4,15.1
+Tattoo,Tattoo of the Arohongui Moonwarden,64.89,17175.2,16232,943.2,11.3,-19.9,72.54,-10.5,14.8
+Essence,Deafening Essence of Envy,10.63,46885,20241,26644,6.8,46.6,11.91,-10.7,14.7
+Fragment,Lonely Fragment,16.92,6617.5,6028,589.5,17.8,49.5,36.83,-54.1,14.5
+AllflameEmber,Allflame Ember of the Divine,48.51,4360,3299,1061,21.5,75.1,41.6,16.6,14.2
+Currency,Tainted Chromatic Orb,4.89,22913,14248,8665,9.1,-9.8,7.71,-36.6,13.8
+DivinationCard,Something Dark,29.85,8291.9,8174,117.9,15.0,76.1,35.36,-15.6,13.7
+Tattoo,Tattoo of the Arohongui Warrior,68.42,16911.3,16705,206.3,10.5,-13.3,37.5,82.5,13.7
+Fragment,Timeless Eternal Emblem,12.1,12336,10597,1739,12.2,-3.8,15.97,-24.3,13.6
+DivinationCard,The One With All,8.79,4704,4704,0,19.9,53.4,,,13.6
+Fragment,Ritual Vessel,30.75,13345,12078,1267,11.8,42.4,30.9,-0.5,13.6
+DivinationCard,The Fiend,957.1,69225,1436,67789,12.7,-43.9,1693.74,-43.5,13.4
+Fossil,Sanctified Fossil,43.75,6484,3566,2918,16.4,26.4,52.56,-16.8,13.2
+DivinationCard,I See Brothers,1225,20555,1633,18922,9.2,33.5,1455.06,-15.8,13.2
+Tattoo,Tattoo of the Arohongui Scout,70.31,16986.4,16839,147.4,10.1,-11.2,35.36,98.8,13.2
+Fragment,Fragment of Eradication,21.61,6184.6,5713,471.6,16.6,24.7,26.18,-17.5,13.1
+Essence,Deafening Essence of Anger,8.2,34219,21398,12821,7.1,40.9,8.93,-8.2,13.1
+Essence,Essence of Insanity,6.61,16024,9392,6632,10.3,48.2,8.45,-21.8,13.0
+Essence,Deafening Essence of Torment,7.99,29545,20556,8989,7.5,30.8,8.96,-10.8,12.9
+Fragment,Fragment of Purification,23.93,6445.3,5679,766.3,16.0,37.8,27.03,-11.5,12.8
+Fragment,Timeless Templar Emblem,18.34,16818,14578,2240,9.9,-2.7,29.15,-37.1,12.8
+Essence,Deafening Essence of Fear,7.69,23192,17297,5895,8.4,27.3,8.5,-9.6,12.8
+Essence,Deafening Essence of Hatred,8.31,25835,16580,9255,7.9,42.8,8.81,-5.7,12.7
+Fossil,Glyphic Fossil,49.14,3978.6,3006,972.6,20.1,24.7,94.11,-47.8,12.7
+Tattoo,Tattoo of the Valako Scout,18.09,14200,14200,0,10.6,-16.0,,,12.6
+Fossil,Metallic Fossil,13.04,17956,9055,8901,9.4,12.2,16.55,-21.2,12.6
+Currency,Sacred Orb,15.84,27495,17592,9903,7.4,38.5,20.05,-21.0,12.3
+Tattoo,Tattoo of the Valako Stormrider,18.72,15149.4,15002,147.4,10.0,-13.5,176.8,-89.4,12.3
+Essence,Deafening Essence of Greed,8.08,22615,17457,5158,8.2,39.3,7.11,13.7,12.3
+DivinationCard,The Sephirot,148.9,32017,27242,4775,6.8,21.8,160.0,-6.9,12.2
+Fragment,Traumatic Fragment,11.47,4227.0,3667,560.0,18.6,105.2,68.56,-83.3,12.1
+Fragment,Reverent Fragment,105.1,58519,44018,14501,5.0,36.4,114.6,-8.3,12.1
+Fragment,Memory of Reverence,51.12,19029,17968,1061,8.8,-14.0,44.2,15.7,12.1
+Essence,Deafening Essence of Suffering,8.44,20568,16884,3684,8.4,49.4,6.5,29.8,12.0
+Essence,Deafening Essence of Doubt,8.29,21124,17469,3655,8.2,50.2,6.5,27.5,11.9
+Fossil,Gilded Fossil,26.06,3789,2728,1061,19.2,169.5,33.86,-23.0,11.8
+Currency,Hunter's Exalted Orb,48.08,5663.2,4720,943.2,15.7,80.8,58.33,-17.6,11.8
+Essence,Deafening Essence of Sorrow,8.05,33014,18660,14354,6.5,37.4,10.07,-20.1,11.8
+DivinationCard,The Soul,457.2,22209,10744,11465,7.9,29.1,546.31,-16.3,11.8
+AllflameEmber,Allflame Ember of the Cloister,41.99,3859.3,3653,206.3,18.9,26.3,44.2,-5.0,11.7
+Omen,Omen of Connections,239.6,18987,15214,3773,8.5,28.3,314.7,-23.9,11.7
+Essence,Deafening Essence of Wrath,8.12,26145,15947,10198,7.2,43.5,8.83,-8.1,11.6
+Currency,Veiled Chaos Orb,19.37,9815,6956,2859,11.6,7.4,26.1,-25.8,11.5
+Tattoo,Tattoo of the Valako Warrior,19.97,15279.47,15250,29.47,9.2,-6.7,35.36,-43.5,11.4
+Tattoo,Tattoo of the Ramako Archer,35.61,11344,9133,2211,10.6,0.8,42.77,-16.7,11.3
+Fossil,Deft Fossil,13.44,6553,4195,2358,13.9,28.9,15.29,-12.1,11.3
+DivinationCard,Divine Beauty,95.31,22257,20253,2004,7.5,23.4,105.46,-9.6,11.2
+Fragment,Zorath's Eye of Malevolence,55.2,4191.8,3956,235.8,17.0,43.0,128.59,-57.1,11.0
+Essence,Essence of Delirium,8.67,26039,11921,14118,6.8,37.0,11.42,-24.1,11.0
+Tattoo,Tattoo of the Ramako Sniper,82.65,31559,22894,8665,15.4,-54.1,98.27,-15.9,10.9
+Oil,Opalescent Oil,18.59,7402.3,6636,766.3,12.7,40.1,54.72,-66.0,10.9
+Essence,Deafening Essence of Misery,8.14,19675,13309,6366,7.7,42.6,8.53,-4.6,10.8
+Fossil,Fundamental Fossil,12.97,11106,5860,5246,10.0,11.9,15.82,-18.0,10.5
+Fossil,Aberrant Fossil,9.32,7761,6523,1238,11.8,11.4,9.69,-3.9,10.4
+Essence,Deafening Essence of Anguish,8.19,17776,14888,2888,7.8,46.0,5.98,36.8,10.4
+DivinationCard,Darker Half,40.77,6008.47,5979,29.47,13.4,84.5,19.64,107.6,10.4
+Currency,Warlord's Exalted Orb,46.52,6548.95,6490,58.95,12.9,36.8,117.87,-60.5,10.4
+Omen,Omen of Brilliance,9.68,5202.1,4760,442.1,14.3,13.5,12.22,-20.8,10.3
+Essence,Essence of Hysteria,6.72,13960,8272,5688,8.6,45.8,8.54,-21.3,10.2
+Fossil,Frigid Fossil,8.87,5967,4169,1798,13.1,10.2,10.63,-16.5,10.1
+DivinationCard,Luminous Trove,348.4,10149,3252,6897,10.0,85.1,401.34,-13.2,10.1
+Oil,Tainted Oil,361.5,26779,15785,10994,6.2,26.0,339.46,6.5,10.1
+DivinationCard,The Fortunate,27.45,17233.8,17057,176.8,7.6,21.2,26.52,3.5,10.0
+Fragment,Echo of Loneliness,72.47,7255.9,7138,117.9,11.7,22.5,176.8,-59.0,10.0
+Currency,Elder's Exalted Orb,12.39,1766.8,1590,176.8,23.0,67.2,13.26,-6.6,9.7
+Oil,Black Oil,5.11,4582.7,3728,854.7,13.8,18.0,7.04,-27.5,9.3
+Fossil,Pristine Fossil,11.45,6958,5455,1503,11.0,17.6,12.52,-8.6,9.2
+Essence,Deafening Essence of Dread,7.98,14872,12190,2682,7.5,43.0,6.41,24.4,9.1
+Fragment,Fragment of Knowledge,146.6,17557,16349,1208,6.8,50.6,147.93,-0.9,9.0
+Tattoo,Tattoo of the Hinekora Warrior,21.87,27772,22526,5246,13.1,-40.7,39.04,-44.0,8.7
+DivinationCard,Lachrymal Necrosis,33.45,12074.5,11485,589.5,7.9,31.4,78.57,-57.4,8.7
+Currency,Flesh of Xesht,28.16,2980.5,2450,530.5,15.8,54.1,34.97,-19.5,8.6
+DivinationCard,The Hook,41.45,4519.6,4048,471.6,12.7,46.6,88.4,-53.1,8.5
+Fragment,Fragment of Constriction,25.91,7608.0,7048,560.0,9.6,35.2,28.71,-9.8,8.4
+AllflameEmber,Allflame Ember of Resplendence,18.19,3420.5,2831,589.5,14.0,27.6,21.96,-17.2,8.2
+DivinationCard,The Void,13.42,5876.4,5228,648.4,10.7,84.6,12.12,10.7,8.2
+Essence,Shrieking Essence of Contempt,3.06,3762,3762,0,13.3,80.0,,,8.2
+Fossil,Scorched Fossil,9.01,5133.4,4485,648.4,11.3,11.1,8.8,2.4,8.1
+Fragment,Fragment of Shape,138.8,18934,17726,1208,5.9,29.8,452.61,-69.3,8.1
+DivinationCard,The Nurse,212.7,43117,31799,11318,9.6,-51.2,245.75,-13.4,8.0
+Currency,Fracturing Shard,62.92,14159,12951,1208,6.6,37.1,71.07,-11.5,7.9
+DivinationCard,The Prince of Darkness,32.34,3574,3574,0,13.1,18.7,,,7.8
+Tattoo,Tattoo of the Ngamahu Warmonger,169.0,12906,9016,3890,6.8,-3.3,222.77,-24.1,7.7
+Runegraft,Runegraft of Blasphemy,41.95,12612,12612,0,17.2,-39.1,,,7.7
+DivinationCard,Altered Perception,78.07,1796,1796,0,18.0,49.5,,,7.6
+Fossil,Bound Fossil,12.5,9561,8235,1326,7.8,15.3,12.22,2.3,7.6
+DivinationCard,Energy Sword,188.8,2916,1825,1091,13.5,32.0,217.46,-13.2,7.3
+Fossil,Jagged Fossil,10.11,8078,4748,3330,8.1,-2.5,14.62,-30.9,7.3
+DivinationCard,Peaceful Moments,74.46,3572.5,831.5,2741,12.1,10.4,174.93,-57.4,7.2
+Fragment,Fragment of Enslavement,22.26,6009.6,5538,471.6,9.3,12.9,28.01,-20.5,7.2
+Fragment,Hivebrain Gland,8.53,8025.1,7583,442.1,19.8,-50.2,16.17,-47.2,7.1
+DivinationCard,Monochrome,61.66,6844,6844,0,8.6,42.5,,,7.1
+DeliriumOrb,Fine Delirium Orb,5.06,4882.6,3910,972.6,10.0,23.1,5.34,-5.3,7.0
+Essence,Essence of Desolation,45.71,3410,2408,1002,11.6,52.4,46.96,-2.7,6.8
+DivinationCard,The Thaumaturgist,17.69,2364,2364,0,14.0,55.6,,,6.8
+Runegraft,Runegraft of Connection,42.23,12192,12192,0,15.4,-41.4,,,6.8
+Currency,Tainted Mythic Orb,14.31,4615.7,4262,353.7,9.9,44.4,15.95,-10.3,6.7
+Essence,Shrieking Essence of Scorn,6.84,5740.95,5682,58.95,8.9,55.1,7.37,-7.2,6.7
+DivinationCard,The Forward Gaze,9.39,2782,2782,0,12.3,39.3,,,6.5
+Essence,Shrieking Essence of Rage,3.01,2457.47,2428,29.47,13.1,67.2,3.54,-14.9,6.5
+Essence,Shrieking Essence of Woe,3.59,2824,2824,0,12.3,95.1,,,6.5
+Fossil,Prismatic Fossil,9.2,3953.7,3040,913.7,10.2,15.3,11.44,-19.6,6.4
+Fragment,Timeless Vaal Emblem,12.13,12612,10814,1798,13.3,-33.4,19.47,-37.7,6.0
+Fossil,Aetheric Fossil,10.25,2402.3,1577,825.3,12.2,-2.4,15.42,-33.5,6.0
+DivinationCard,The Messenger,15.04,5758,5758,0,7.8,54.7,,,5.9
+Fragment,Fragment of Terror,27.58,3705.7,3411,294.7,9.7,14.7,70.72,-61.0,5.9
+Runegraft,Runegraft of Loyalty,41.22,7970,7970,0,16.3,-39.6,,,5.8
+DivinationCard,Succor of the Sinless,574.4,3343.6,2872,471.6,10.0,73.2,565.76,1.5,5.8
+Runegraft,Runegraft of Resurgence,41.97,7828,7828,0,15.8,-38.6,,,5.6
+Tattoo,Tattoo of the Tasalio Tideshifter,10.76,2924.7,2630,294.7,10.3,22.0,22.1,-51.3,5.6
+Runegraft,Runegraft of the Novamark,41.62,8178,8178,0,15.1,-36.2,,,5.5
+DivinationCard,Hunter's Reward,14.56,3089,3089,0,9.9,41.8,,,5.5
+DivinationCard,Doryani's Epiphany,60.17,5647.1,5205,442.1,7.2,31.6,176.8,-66.0,5.4
+Runegraft,Runegraft of Treachery,48.46,10769.9,10151,618.9,12.7,-33.9,132.6,-63.5,5.3
+Fragment,Echo of Trauma,70.11,5933.2,5550,383.2,6.7,28.9,99.93,-29.8,5.2
+Tattoo,Tattoo of the Arohongui Warmonger,57.71,8083.3,7877,206.3,14.0,-25.7,154.7,-62.7,5.0
+Runegraft,Runegraft of the Imbued,42.17,5446,5446,0,16.6,-38.7,,,4.9
+DivinationCard,Chaotic Disposition,7.34,1546,1546,0,12.4,77.3,,,4.9
+Fragment,Fragment of Emptiness,24.62,3406.3,3200,206.3,20.5,-25.5,58.93,-58.2,4.8
+Runegraft,Runegraft of Quaffing,40.79,6091,6091,0,15.5,-40.8,,,4.8
+Currency,Tainted Orb of Fusing,16.0,19391,15795,3596,3.4,-4.1,23.94,-33.2,4.7
+DivinationCard,Wealth and Power,83.53,4193.95,4135,58.95,7.1,0.2,88.4,-5.5,4.6
+Fossil,Serrated Fossil,10.02,2063.4,1916,147.4,9.8,21.0,10.4,-3.6,4.5
+Fossil,Opulent Fossil,14.92,9707,5905,3802,11.3,-40.8,17.07,-12.6,4.5
+Runegraft,Runegraft of Bellows,41.51,4843,4843,0,15.7,-40.7,,,4.4
+Runegraft,Runegraft of the Sinistral,41.99,5889.0,5388,501.0,14.3,-40.3,374.82,-88.8,4.4
+Runegraft,Runegraft of Restitching,41.27,5028,5028,0,15.6,-41.0,,,4.4
+DivinationCard,Akil's Prophecy,16.11,2208,2208,0,9.3,38.4,,,4.4
+DivinationCard,The Samurai's Eye,138.3,1807.4,1660,147.4,9.8,78.8,176.8,-21.8,4.2
+Runegraft,Runegraft of the Spellbound,41.37,4022.4,3875,147.4,16.7,-40.1,176.8,-76.6,4.2
+Runegraft,Runegraft of Time,42.2,4233.4,4086,147.4,15.2,-37.0,110.5,-61.8,4.0
+Tattoo,Tattoo of the Ngamahu Warrior,16.06,2869.8,2634,235.8,7.3,-16.2,35.36,-54.6,3.9
+Runegraft,Runegraft of the Bound,42.89,6542,4096,2446,11.9,-37.3,1835.18,-97.7,3.9
+Runegraft,Runegraft of the Combatant,41.52,4941,4941,0,14.0,-39.1,,,3.9
+Runegraft,Runegraft of Suffering,41.43,3805,3805,0,15.9,-42.1,,,3.9
+Runegraft,Runegraft of Consecration,40.14,2991,2991,0,17.7,-40.6,,,3.9
+Tattoo,Tattoo of the Valako Shaman,22.78,2921.42,2833,88.42,7.2,8.1,58.93,-61.3,3.9
+DivinationCard,The Forbidden Fruit,70.01,5210.42,5122,88.42,5.1,37.5,75.78,-7.6,3.7
+DivinationCard,The Patient,27.69,10375.3,10110,265.3,9.0,-48.3,30.02,-7.8,3.7
+DivinationCard,The Dragon's Heart,100.2,5041.47,5012,29.47,5.2,29.9,58.93,70.0,3.7
+Runegraft,Runegraft of the Agile,41.94,4203.95,4145,58.95,13.9,-38.5,176.8,-76.3,3.6
+Tattoo,Tattoo of the Tukohama Shaman,12.09,3903.6,2931,972.6,5.7,15.8,14.3,-15.5,3.6
+Runegraft,Runegraft of the Jeweller,41.45,4776.95,4718,58.95,12.6,-40.0,117.87,-64.8,3.5
+Tattoo,Tattoo of the Rongokurai Turtle,25.32,4838.5,4308,530.5,12.4,-45.2,48.21,-47.5,3.5
+Runegraft,Runegraft of Refraction,41.44,3909,3909,0,13.7,-39.5,,,3.4
+DivinationCard,Home,108.5,3998.4,3851,147.4,5.3,8.7,221.0,-50.9,3.4
+Fossil,Lucent Fossil,9.68,2052.3,1846,206.3,7.2,14.2,9.45,2.5,3.3
+Runegraft,Runegraft of the River,41.45,4815,4815,0,11.6,-42.5,,,3.2
+DeliriumOrb,Blacksmith's Delirium Orb,3.34,1886,1886,0,7.4,32.0,,,3.2
+Fragment,Crescent Splinter,6.65,2877,1669,1208,5.9,37.7,206.86,-96.8,3.2
+Essence,Shrieking Essence of Zeal,4.52,4570.7,4276,294.7,4.7,-8.7,10.05,-55.0,3.2
+Tattoo,Tattoo of the Ramako Scout,15.08,3614.2,3290,324.2,13.0,-43.2,162.07,-90.7,3.1
+Tattoo,Tattoo of the Ramako Fleetfoot,62.17,4673.8,3937,736.8,11.5,-36.5,80.36,-22.6,3.1
+Runegraft,Runegraft of the Witchmark,41.33,1948.42,1860,88.42,13.9,-40.6,176.8,-76.6,2.5
+Currency,Shaper's Exalted Orb,13.81,2618.3,2412,206.3,11.8,-29.4,13.31,3.8,2.4
+Runegraft,Runegraft of Rallying,39.11,1642,1642,0,14.0,-44.6,,,2.3
+Tattoo,Tattoo of the Hinekora Storyteller,12.78,2730.4,2023,707.4,9.4,-34.2,35.36,-63.9,2.0
+Tattoo,Tattoo of the Ngamahu Shaman,13.56,2298,2298,0,6.9,-25.9,,,1.3
+DivinationCard,The Artist,36.13,1644,1644,0,7.6,-28.9,,,1.2
+DivinationCard,The Valkyrie,2.72,1784,1784,0,19.8,-31.0,,,0
+Currency,Eldritch Exalted Orb,1.76,4007,2239,1768,4.8,2.3,4.66,-62.2,0
+Resonator,Primitive Chaotic Resonator,1.59,9945,6202,3743,23.6,68.7,1.73,-7.8,0
+Resonator,Powerful Chaotic Resonator,2.98,3950,2476,1474,17.6,-23.8,4.4,-32.3,0
+Currency,Tainted Armourer's Scrap,2.47,4425,3423,1002,7.1,2.1,3.94,-37.4,0
+Fragment,Awakening Fragment,2.47,7353,6321,1032,10.0,-16.8,3.7,-33.2,0
+Essence,Shrieking Essence of Sorrow,2.01,1900,1900,0,8.1,36.7,,,0
+Currency,Grand Eldritch Ichor,2.61,46537,24078,22459,8.2,12.0,3.31,-21.1,0
+Currency,Tempering Catalyst,2.54,4206.1,3764,442.1,10.1,48.5,4.18,-39.3,0
+Currency,Unstable Catalyst,2.47,5271,3974,1297,20.2,26.7,5.63,-56.2,0
+Currency,Greater Eldritch Ember,1.12,17290,9833,7457,10.3,-24.8,1.92,-41.8,0

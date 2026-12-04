@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reading Faustus Orders</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning tool, calm and exact
+   IDEA Faustus's own exchange panel: iron-teal frame, olive "I Want", copper "I Have"
+   PICTURE one merged order book ladder: sellers above, buyers below, the gap you trade in between
+   COLOUR iron-teal ground (fixed, one world), parchment ink, olive = buyers, copper = sellers, pale gold = your orders
+   TYPE Cinzel (Fontin stand-in) for titles + Alegreya Sans
+   LAYOUT laptop: title row, ladder + verdict side by side; phone: title, ladder, verdict stacked */
+:root{color-scheme:dark;--bg:#151d1f;--panel:#1f292b;--panel2:#273335;--line:#3a4a4c;--ink:#ece3cf;--mute:#a9a291;--buy:#a7b24a;--sell:#d4884c;--you:#f2d27a;--bad:#e0604a}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:60px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;line-height:1.1;letter-spacing:-.01em;margin:0;text-wrap:balance;font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+h3{font-size:19px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding:clamp(26px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+.buy{color:var(--buy)}.sell{color:var(--sell)}.you{color:var(--you)}
+.nw{white-space:nowrap}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.lede{font-size:clamp(34px,4.4vw,48px)}
+.sub{color:var(--mute);margin-top:10px}
+.ladder{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 16px 12px}
+.lhead{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);margin-bottom:6px}
+.row{display:grid;grid-template-columns:4.6em minmax(0,1fr) 3.6em;gap:10px;align-items:center;height:26px;font-variant-numeric:tabular-nums}
+.row .p{text-align:right;font-weight:700}
+.row .q{font-size:14px;color:var(--mute);text-align:right}
+.bar{height:16px;border-radius:3px}
+.row.s .bar{background:var(--sell)}.row.s .p{color:var(--sell)}
+.row.b .bar{background:var(--buy)}.row.b .p{color:var(--buy)}
+.row.y .bar{background:repeating-linear-gradient(90deg,var(--you) 0 6px,transparent 6px 10px);height:4px}
+.row.y .p{color:var(--you)}
+.row.y .t{font-size:14px;color:var(--you)}
+.gap{margin:6px 0;padding:8px 12px;border:1px dashed var(--you);border-radius:8px;background:color-mix(in srgb,var(--you) 8%,transparent);font-size:15px}
+.tag{font-size:13px;color:var(--mute);margin:8px 0 2px}
+.verdict{display:grid;gap:12px}
+.fig{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:10px}
+.fig div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.fig b{display:block;font:700 clamp(26px,3vw,34px)/1.1 Cinzel,serif}
+.fig span{font-size:14px;color:var(--mute)}
+.note{background:var(--panel2);border-radius:10px;padding:14px 16px;font-size:16px}
+.note p:last-child{margin:0}
+.small{font-size:13px;color:var(--mute)}
+@media(max-width:760px){.top{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band">
+<div class="wrap top">
+  <div>
+    <h1 class="lede">Reading Faustus: one market, two windows</h1>
+    <p class="sub">Example: Tattoo of the Arohongui Warmonger, from your screenshots. Every ratio below is turned into <b>chaos per tattoo</b>, so both sides sit on one price scale.</p>
+    <div class="ladder" aria-label="Merged order book">
+      <div class="lhead"><span>Price per tattoo</span><span>Tattoos on offer</span></div>
+      <div class="tag sell">Sellers: what you pay if you buy right now</div>
+      <div id="asks"></div>
+      <div class="gap">The gap, <b class="you">18c</b> wide. Put your two orders inside it.</div>
+      <div id="mine"></div>
+      <div class="tag buy">Buyers: what you get if you sell right now</div>
+      <div id="bids"></div>
+      <p class="small" style="margin:8px 0 0">Buyer stock is shown in chaos in-game. Here it's divided by the price to give tattoos (3,000c at 50c = 60 tattoos).</p>
+    </div>
+  </div>
+  <div class="verdict">
+    <div class="fig">
+      <div><b class="buy">50c</b><span>best buyer (highest bid)</span></div>
+      <div><b class="sell">68c</b><span>cheapest seller (lowest ask)</span></div>
+      <div><b class="you">+16c</b><span>per tattoo if you buy at 51c and sell at 67c</span></div>
+      <div><b class="you">31%</b><span>margin on that flip</span></div>
+    </div>
+    <div class="note">
+      <h3>Verdict: good spread, slow item</h3>
+      <p>The gap is wide and there's a big group of buyers at 50c (60 tattoos) and 43c (about 100). That's your safety net: if you get stuck, you can still sell into them.</p>
+      <p>The catch: per poe.ninja, about <b>140 sell a day</b> and the price is down <b>about 26% this week</b>. Flip small batches (5–10) and get rid of them quickly rather than holding stock.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<style>
+.shots{display:grid;gap:36px}
+.sh{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(min-width:861px){.sh>div:first-child{position:sticky;top:12px}}
+.shot{position:relative;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:#000}
+.shot img{display:block;width:100%;height:auto}
+.shot svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.shot rect{fill:none;stroke-width:3;vector-effect:non-scaling-stroke;rx:6}
+.r-s{stroke:var(--sell)}.r-b{stroke:var(--buy)}.r-y{stroke:var(--you);stroke-dasharray:6 4}
+.m{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;border-radius:50%;background:var(--you);color:#1a1a12;font:700 14px/26px "Alegreya Sans";text-align:center;box-shadow:0 0 0 2px #1a1a12,0 2px 6px #000a;transition:transform .15s;cursor:default}
+.m.s{background:var(--sell)}.m.b{background:var(--buy)}
+.m.on{transform:translate(-50%,-50%) scale(1.45);z-index:2}
+.legend{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.legend li{display:flex;gap:10px;align-items:flex-start;font-size:16px;padding:6px 8px;border-radius:8px;cursor:default}
+.legend li.on{background:var(--panel2)}
+.k{display:inline-grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--you);color:#1a1a12;font:700 13px "Alegreya Sans"}
+.k.s{background:var(--sell)}.k.b{background:var(--buy)}
+.keyline{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin:8px 0 0}
+.keyline i{display:inline-block;width:18px;height:10px;border:3px solid;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.rule{margin-top:24px;padding:14px 16px;border-left:4px solid var(--you);background:var(--bg)}
+@media(max-width:860px){.sh{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="background:var(--panel)" id="windows">
+<div class="wrap">
+  <h2>Your screenshots, labelled</h2>
+  <p>A ratio always reads <b>I Want : I Have</b>, in the order of the two boxes. Hover a number or a line to match them up. Swapping the boxes (Ctrl+click either item) shows the same order book from the other side.</p>
+  <div class="shots">
+    <div>
+      <h3 class="buy">Buying: I Want tattoo, I Have chaos</h3>
+      <div class="sh">
+        <div><div class="shot" data-w="1087" data-h="746" id="shotBuy"><img src="buy.png" alt="Faustus buying window for Tattoo of the Arohongui Warmonger" width="1087" height="746"></div>
+        <div class="keyline"><span><i style="border-color:var(--sell)"></i>sellers</span><span><i style="border-color:var(--buy)"></i>buyers</span><span><i style="border-color:var(--you);border-style:dashed"></i>your order</span></div></div>
+        <ul class="legend" data-for="shotBuy"></ul>
+      </div>
+    </div>
+    <div>
+      <h3 class="sell">Selling: I Want chaos, I Have tattoo</h3>
+      <div class="sh">
+        <div class="shot" data-w="1101" data-h="778" id="shotSell"><img src="sell.png" alt="Faustus selling window for Tattoo of the Arohongui Warmonger" width="1101" height="778"></div>
+        <ul class="legend" data-for="shotSell"></ul>
+      </div>
+    </div>
+  </div>
+  <div class="rule"><b>The one rule:</b> the <span class="sell">copper box</span> is always sellers and the <span class="buy">olive box</span> is always buyers. They just swap places when you swap the boxes. Available on one side = Competing on the other. Stock is always counted in whatever that trader is <i>giving</i>: sellers in tattoos, buyers in chaos.</div>
+</div>
+</section>
+
+<style>
+.order{max-width:1180px}
+.card{background:linear-gradient(#2b3739,#1c2527);border:2px solid #4b5b5d;border-radius:10px;padding:14px;max-width:420px}
+.card .lab{font:600 14px Cinzel,serif;color:var(--buy)}
+.card .mid{display:flex;justify-content:space-around;font-size:24px;font-weight:700;margin:8px 0;font-variant-numeric:tabular-nums}
+.card .low{display:flex;justify-content:space-around;font-size:15px;color:var(--mute)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(18em,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.facts li{background:var(--panel);border-radius:8px;padding:10px 14px}
+@media(max-width:760px){.order{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" id="order">
+<div class="wrap order">
+  <div>
+    <h2>Rules from the ⓘ panel</h2>
+    <p>From your third screenshot, the help text Faustus shows when you hover the ⓘ button.</p>
+    <ul class="facts">
+      <li><b>Cancelling (X) doesn't refund the gold fee.</b> Every reprice costs gold, so choose prices you can leave alone for an hour.</li>
+      <li><b>Dimmed ratio</b> = your order doesn't match anyone right now. It waits for the other side to come to you. That's what you want when flipping.</li>
+      <li>You fill at <b>your ratio or better</b>. You never get more than your "I Want" amount, but you might pay less than your "I Have" amount.</li>
+      <li>Bought items can only be collected once the order is <b>completed or closed</b>.</li>
+      <li>Hover Market Ratio for Available trades. <b>Hold Alt</b> while hovering for Competing.</li>
+      <li>The gold cost shows under the ratio before you place the order (e.g. 450 gold to buy 9 tattoos for 630c).</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<style>
+.calc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:24px;align-items:start}
+.inp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:grid;gap:4px;font-size:15px;color:var(--mute)}
+input{font:16px "Alegreya Sans";padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;width:100%}
+input:focus-visible,button:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+button{font:500 15px "Alegreya Sans";min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--you)}
+button[aria-pressed=true]{background:var(--you);color:#1a1a12;border-color:var(--you)}
+.res{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px}
+.big{font:700 clamp(44px,6vw,64px)/1 Cinzel,serif;margin:4px 0 8px}
+.go{color:var(--buy)}.meh{color:var(--you)}.no{color:var(--bad)}
+.sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;font-size:16px;font-variant-numeric:tabular-nums}
+.sum dt{color:var(--mute)}.sum dd{margin:0;text-align:right}
+@media(max-width:760px){.calc{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band" style="background:var(--panel)" id="calc">
+<div class="wrap">
+  <h2>Is this spread worth flipping?</h2>
+  <p>Enter the top line of <b class="buy">Competing</b> (best buyer) and of <b class="sell">Available</b> (cheapest seller) from the <b>buying</b> window, converted to chaos per item. Ignore a top line holding only 1–2 items if a bigger group sits right behind it.</p>
+  <div class="calc">
+    <div>
+      <div class="pre" id="pre"></div>
+      <div class="inp">
+        <label for="bid">Best buyer (c)<input id="bid" type="number" step="0.1" min="0"></label>
+        <label for="ask">Cheapest seller (c)<input id="ask" type="number" step="0.1" min="0"></label>
+        <label for="step">Outbid / undercut by (c)<input id="step" type="number" step="0.1" min="0"></label>
+        <label for="qty">Batch size (items)<input id="qty" type="number" step="1" min="1"></label>
+      </div>
+      <p class="small" style="margin-top:12px">Presets use prices from your screenshots today. Gold fees aren't counted, so leave some extra margin.</p>
+    </div>
+    <div class="res" aria-live="polite">
+      <div class="small">Profit per item</div>
+      <div class="big" id="ppu"></div>
+      <div id="say" style="margin-bottom:12px;font-weight:700"></div>
+      <dl class="sum" id="sum"></dl>
+    </div>
+  </div>
+</div>
+</section>
+
+<style>
+.checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:14px}
+.ck{background:var(--panel);border-radius:10px;padding:14px 16px}
+.ck p{margin:0;font-size:16px}
+pre{background:#0f1516;border:1px solid var(--line);border-radius:8px;padding:14px;font-size:14px;line-height:1.5;white-space:pre-wrap;max-height:320px;overflow:auto}
+.cphead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:28px}
+</style>
+<section class="band" id="check">
+<div class="wrap">
+  <h2>Six checks before you place orders</h2>
+  <div class="checks">
+    <div class="ck"><h3>1. Gap of 12% or more</h3><p>After stepping 1c inside on both sides. Under about 8%, gold fees and getting undercut eat the profit.</p></div>
+    <div class="ck"><h3>2. Depth behind the top line</h3><p>A top line with 2 items can vanish. Look for a big group of orders close behind it, like 60 tattoos at 50c.</p></div>
+    <div class="ck"><h3>3. It actually trades</h3><p>Check poe.ninja for daily volume. If fewer than about 100 a day trade, keep batches small.</p></div>
+    <div class="ck"><h3>4. Nobody is already inside the gap</h3><p>Bid 24.5c vs ask 25c (your Hinekora screenshot) means another flipper got there first. Move on.</p></div>
+    <div class="ck"><h3>5. The trend isn't against you</h3><p>If the price is falling fast, sell first or keep batches tiny. If it's rising, holding stock is safer.</p></div>
+    <div class="ck"><h3>6. Prices you won't need to change</h3><p>Cancelling loses the gold fee. Step in by 0.5–1c, not 5c, then leave the orders alone.</p></div>
+  </div>
+  <div class="cphead"><h3 style="margin:0">Cheat sheet (Markdown)</h3><button id="cp" type="button">Copy</button></div>
+  <pre id="md"></pre>
+</div>
+</section>
+
+<script>
+{
+const shots={
+ shotBuy:{rects:[[455,158,232,224,'r-s'],[455,393,232,224,'r-b'],[130,348,318,124,'r-y']],marks:[
+  [1,'',160,135,'<b>I Want</b>: the item you receive (the tattoo).'],
+  [2,'',758,135,'<b>I Have</b>: what you pay with (chaos).'],
+  [3,'',400,232,'<b>Amount field</b>: how many you want. You typed 9.'],
+  [4,'',668,135,'<b>Market Ratio 1 : 70</b>: what it costs to fill <i>the amount you typed</i>. 9 tattoos means taking 4 at 68c, 2 at 69c and 3 at 70c, so the last one costs 70c.'],
+  [5,'s',463,228,'<b>Available Trades = sellers.</b> You can buy from them instantly. Cheapest is <b class="nw">1 : 68</b>, i.e. 68c per tattoo.'],
+  [6,'s',652,228,'<b>Stock = tattoos</b> each seller has. Only 4 at 68c, so this line runs out fast.'],
+  [7,'s',463,366,'<b>&lt; 1 : 73 / 94</b>: every seller asking more than 73c, added up: 94 tattoos.'],
+  [8,'b',463,463,'<b>Competing Trades = other buyers</b>, waiting in line like you would. The best buyer is at <b class="nw">50c</b>.'],
+  [9,'b',652,463,'<b>Stock = chaos</b> those buyers put up. 3,000c ÷ 50c = <b>60 tattoos</b> wanted. That large group of buyers is your safety net.'],
+  [10,'b',463,572,'<b>1 : 3 and 1 : 2</b>: lowball bids at 2–3c. Ignore them.'],
+  [11,'',198,362,'<b>Your order card</b>, "Buying". The <b>0</b> is what\'s filled so far. You collect it once the order completes or you close it.'],
+  [12,'',222,432,'<b>⇄ 27.92 : 1</b>: your ratio. 670c for 24 items = 27.92c each.'],
+  [13,'',342,432,'<b>⚖ 23 : 1</b>: the next best competing order is at 23c. You\'re about 5c above it, and 0.5c would be enough.'],
+  [14,'',940,296,'<b>1/10</b>: order slots used. You get 10.']]},
+ shotSell:{rects:[[470,243,242,224,'r-b'],[470,478,242,224,'r-s'],[155,435,318,124,'r-y']],marks:[
+  [1,'',188,222,'<b>I Want</b> is now <b>chaos</b>: you\'re selling.'],
+  [2,'',784,222,'<b>I Have</b> is now the <b>tattoo</b>.'],
+  [3,'',418,305,'<b>Amount field</b>: how much chaos you want in total (630).'],
+  [4,'',668,222,'<b>Market Ratio 50 : 1</b>: selling right now gets you 50c per tattoo.'],
+  [5,'b',482,315,'<b>Available Trades = buyers</b> (the same people as 8 above). You can sell to them instantly at 50c, 43c, 31c…'],
+  [6,'b',690,315,'<b>Stock = chaos</b> they hold. 3,000c at 50c covers 60 tattoos.'],
+  [7,'s',482,549,'<b>Competing Trades = other sellers</b> (the same people as 5 above). This is who you undercut. Cheapest is 68c.'],
+  [8,'s',690,549,'<b>Stock = tattoos</b> they\'re selling: 4 at 68c, 2 at 69c…']]}
+};
+for(const id in shots){
+  const el=document.getElementById(id),W=+el.dataset.w,H=+el.dataset.h,d=shots[id];
+  el.insertAdjacentHTML('beforeend',`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${d.rects.map(r=>`<rect x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" class="${r[4]}"/>`).join('')}</svg>`+d.marks.map(m=>`<span class="m ${m[1]}" data-n="${m[0]}" style="left:${m[2]/W*100}%;top:${m[3]/H*100}%">${m[0]}</span>`).join(''));
+  const ul=document.querySelector(`.legend[data-for="${id}"]`);
+  ul.innerHTML=d.marks.map(m=>`<li data-n="${m[0]}" tabindex="0"><span class="k ${m[1]}">${m[0]}</span><span>${m[4]}</span></li>`).join('');
+  const hl=(n)=>{el.querySelectorAll('.m').forEach(x=>x.classList.toggle('on',x.dataset.n===n));ul.querySelectorAll('li').forEach(x=>x.classList.toggle('on',x.dataset.n===n));};
+  const bind=(root,sel)=>{root.addEventListener('mouseover',e=>{const t=e.target.closest(sel);if(t)hl(t.dataset.n);});root.addEventListener('mouseleave',()=>hl(null));};
+  bind(el,'.m');bind(ul,'li');
+  ul.addEventListener('focusin',e=>{const t=e.target.closest('li');if(t)hl(t.dataset.n);});
+  el.style.pointerEvents='auto';
+}
+const asks=[[">73",94],[73,3],[72,2],[70,3],[69,2],[68,4]];
+const bids=[[50,60],[43,101],[31,10],[3,4],[2,289]];
+const mx=Math.sqrt(289);
+const w=n=>Math.max(3,Math.sqrt(n)/mx*100);
+const row=(c,p,n)=>`<div class="row ${c}"><span class="p nw">${typeof p==='number'?p+'c':p+'c'}</span><div><div class="bar" style="width:${w(n)}%"></div></div><span class="q">${n}</span></div>`;
+document.getElementById('asks').innerHTML=asks.map(a=>row('s',a[0],a[1])).join('');
+document.getElementById('bids').innerHTML=bids.map(b=>row('b',b[0],b[1])).join('');
+document.getElementById('mine').innerHTML=`<div class="row y"><span class="p">67c</span><div><div class="bar" style="width:100%"></div></div><span class="t">sell</span></div><div class="row y"><span class="p">51c</span><div><div class="bar" style="width:100%"></div></div><span class="t">buy</span></div>`;
+
+const presets=[
+ {n:'Arohongui Warmonger',bid:50,ask:68,step:1,qty:10},
+ {n:'Tainted Exalted',bid:36,ask:64,step:1,qty:20},
+ {n:'Hinekora Warrior',bid:21,ask:25,step:0.5,qty:20},
+ {n:'Gilded Ember',bid:97,ask:100,step:1,qty:5}];
+const $=id=>document.getElementById(id);
+const ids=['bid','ask','step','qty'];
+const pre=$('pre');
+pre.innerHTML=presets.map((p,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===0}">${p.n}</button>`).join('');
+const load=p=>{ids.forEach(k=>$(k).value=p[k]);calc();};
+pre.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pre.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));load(presets[+b.dataset.i]);});
+const f=x=>(Math.round(x*100)/100).toLocaleString('en-US');
+function calc(){
+  const bid=+$('bid').value,ask=+$('ask').value,step=+$('step').value||0,qty=Math.max(1,+$('qty').value||1);
+  const buy=bid+step,sell=ask-step,ppu=sell-buy,m=buy>0?ppu/buy*100:0;
+  const el=$('ppu'),say=$('say');
+  if(!(bid>0&&ask>0)){el.textContent='–';say.textContent='Enter both prices.';$('sum').innerHTML='';return;}
+  el.textContent=(ppu>0?'+':'')+f(ppu)+'c';
+  const cls=ppu<=0?'no':m>=12?'go':m>=8?'meh':'no';
+  el.className='big '+cls;
+  say.className=cls;
+  say.textContent=ppu<=0?'No gap left after stepping in. Skip.':m>=12?'Worth flipping.':m>=8?'Thin. Only if it trades a lot.':'Too tight. Gold fees and undercuts will eat it.';
+  const rows=[['Your buy order',f(buy)+'c'],['Your sell order',f(sell)+'c'],['Margin',f(m)+'%'],['Chaos tied up',f(buy*qty)+'c'],['Profit per batch',f(ppu*qty)+'c'],['Buy entry',`I Want ${qty} / I Have ${f(buy*qty)} chaos`],['Sell entry',`I Want ${f(sell*qty)} chaos / I Have ${qty}`]];
+  $('sum').innerHTML=rows.map(r=>`<dt>${r[0]}</dt><dd class="nw">${r[1]}</dd>`).join('');
+}
+ids.forEach(k=>$(k).addEventListener('input',()=>{pre.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed','false'));calc();}));
+load(presets[0]);
+
+const md=`# Reading Faustus (Currency Exchange)
+
+Ratio = I Want : I Have (in the order of the boxes).
+
+## Buying window (I Want item / I Have chaos)
+- Market Ratio: the price to fill the amount you typed (with 9 typed: 4 at 68 + 2 at 69 + 3 at 70 = shows 1:70)
+- Available = SELLERS. Stock = items they hold
+- Competing = other BUYERS, waiting like you. Stock = chaos they put up (divide by price for items)
+- Last line with < or > = everything worse than the line above it, added up
+
+## Selling window (I Want chaos / I Have item)
+- Same order book, flipped
+- Available = BUYERS (stock in chaos)
+- Competing = other SELLERS (stock in items), the ones you undercut
+
+Rule: Available on one side = Competing on the other.
+
+## Flip setup
+1. Best buyer = top Competing line in the buying window
+2. Cheapest seller = top Available line in the buying window
+3. Buy order: best buyer + 0.5-1c. Sell order: cheapest seller - 0.5-1c
+4. Profit = sell - buy. Go if 12% or more, think twice at 8-12%, skip under 8%
+
+## Checks
+- Real depth behind the top lines, not just 1-2 items
+- Item actually trades (poe.ninja volume)
+- No one already sitting inside the gap
+- Trend not falling hard
+- Cancelling (X) does NOT refund gold, so don't keep repricing
+- Ignore lowball lines (1:2, 1:3)
+
+Example (Arohongui Warmonger): buyers 50c, sellers 68c, buy at 51c, sell at 67c = +16c (31%).`;
+$('md').textContent=md;
+$('cp').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(md);$('cp').textContent='Copied';}catch(e){$('cp').textContent='Select the text and copy';}setTimeout(()=>$('cp').textContent='Copy',2000);});
+}
+</script>
+</body>
+</html>
