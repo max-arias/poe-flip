@@ -26,9 +26,9 @@ public sealed unsafe class OverlayWindow : IDisposable
 
     const uint WM_MOUSEACTIVATE = 0x0021, WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202;
     // The handle: a small bar in the panel's top-right corner. Left half drags, right half closes.
-    const int HandleW = 78, HandleCell = 26, HandleH = 20, HandleInset = 6;
+    const int HandleW = 104, HandleCell = 26, HandleH = 20, HandleInset = 6;
 
-    readonly Action _onAltDown, _onTimer, _onClose, _onToggle;
+    readonly Action _onAltDown, _onTimer, _onClose, _onToggle, _onTrack;
     readonly Action<int, int> _onMoved;
     HWND _hwnd, _handle, _spinner;
     readonly System.Collections.Concurrent.ConcurrentQueue<Action> _queue = new();
@@ -44,9 +44,10 @@ public sealed unsafe class OverlayWindow : IDisposable
 
     /// <param name="onClose">The handle's close button was clicked.</param>
     /// <param name="onMoved">The panel was dragged by (dx, dy) pixels.</param>
-    public OverlayWindow(Action onAltDown, Action onTimer, Action onClose, Action onToggle, Action<int, int> onMoved)
+    /// <param name="onTrack">The handle's plus was clicked: track the flip on the panel.</param>
+    public OverlayWindow(Action onAltDown, Action onTimer, Action onClose, Action onToggle, Action<int, int> onMoved, Action onTrack)
     {
-        (_onAltDown, _onTimer, _onClose, _onToggle, _onMoved) = (onAltDown, onTimer, onClose, onToggle, onMoved);
+        (_onAltDown, _onTimer, _onClose, _onToggle, _onMoved, _onTrack) = (onAltDown, onTimer, onClose, onToggle, onMoved, onTrack);
         s_self = this;
         var hInstance = (HINSTANCE)PInvoke.GetModuleHandle((PCWSTR)null);
         var className = _className = Marshal.StringToHGlobalUni("PoeFlipOverlay");
@@ -187,7 +188,13 @@ public sealed unsafe class OverlayWindow : IDisposable
         for (int y = 0; y < HandleH; y++)
             for (int x = 0; x < HandleW; x++) Put(x, y, 255, 255, 255, 22);   // faint, but not fully clear: clear pixels pass clicks through
         for (int y = 3; y < HandleH - 3; y++)
-            foreach (int dx in new[] { HandleCell, 2 * HandleCell }) Put(dx, y, 255, 255, 255, 40);   // dividers
+            foreach (int dx in new[] { HandleCell, 2 * HandleCell, 3 * HandleCell }) Put(dx, y, 255, 255, 255, 40);   // dividers
+        for (int i = 0; i <= 10; i++)
+            for (int t = 0; t < 2; t++)
+            {
+                Put(60 + i, 9 + t, 86, 211, 100);                                               // plus: track this flip
+                Put(64 + t, 5 + i, 86, 211, 100);
+            }
         foreach (int ly in new[] { 5, 9, 13 })
             for (int lx = 33; lx <= 45; lx++)
                 for (int t = 0; t < 2; t++) Put(lx, ly + t, 150, 158, 170);                       // details lines
@@ -197,8 +204,8 @@ public sealed unsafe class OverlayWindow : IDisposable
         for (int i = 0; i <= 9; i++)
             for (int t = 0; t < 2; t++)
             {
-                Put(60 + i + t, 5 + i, 225, 110, 110);                                          // cross
-                Put(69 - i + t, 5 + i, 225, 110, 110);
+                Put(86 + i + t, 5 + i, 225, 110, 110);                                          // cross
+                Put(95 - i + t, 5 + i, 225, 110, 110);
             }
         return new PanelImage(HandleW, HandleH, px);
     }
@@ -303,7 +310,8 @@ public sealed unsafe class OverlayWindow : IDisposable
                 return (LRESULT)3;                                   // MA_NOACTIVATE: the game keeps focus
             case WM_LBUTTONDOWN:
                 int cell = (short)(lParam.Value & 0xFFFF) / HandleCell;
-                if (cell >= 2) { _onClose(); return (LRESULT)0; }
+                if (cell >= 3) { _onClose(); return (LRESULT)0; }
+                if (cell == 2) { _onTrack(); return (LRESULT)0; }
                 if (cell == 1) { _onToggle(); return (LRESULT)0; }
                 PInvoke.GetCursorPos(out _dragCursor);
                 _dragOrigin = new System.Drawing.Point(_x, _y);

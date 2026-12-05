@@ -10,7 +10,8 @@ public enum Tone { Normal, Dim, Good, Warn, Bad }
 public sealed record PanelLine(string Label, string Text, Tone Tone, bool Big = false);
 
 /// <summary>A boxed big number with a small caption, drawn side by side with its siblings.</summary>
-public sealed record PanelTile(string Label, string Value, Tone Tone);
+/// <param name="Sub">A small line under the value, e.g. "13 x 36c = 468c".</param>
+public sealed record PanelTile(string Label, string Value, Tone Tone, string? Sub = null);
 
 public enum LadderKind { Ask, Gap, Bid }
 
@@ -95,8 +96,13 @@ public sealed record PanelModel(
         string? note = null;
         if (a.ProfitPerItem is { } profit && profit > 0 && a.SuggestedBuy is { } buy && a.SuggestedSell is { } sell)
         {
-            tiles = [new("BUY AT", Price(buy), yes ? Tone.Good : Tone.Dim), new("SELL AT", Price(sell), yes ? Tone.Warn : Tone.Dim)];
+            // The amounts to type, with the sums done: "13 x 36c = 468c".
+            string? buySub = a.Buy is { } b ? $"{b.WantAmount} \u00d7 {Price(buy)} = {b.HaveAmount}{unit}" : null;
+            string? sellSub = a.Sell is { } s ? $"{s.HaveAmount} \u00d7 {Price(sell)} = {s.WantAmount}{unit}" : null;
+            tiles = [new("BUY AT", Price(buy), yes ? Tone.Good : Tone.Dim, buySub), new("SELL AT", Price(sell), yes ? Tone.Warn : Tone.Dim, sellSub)];
             note = $"+{Price(profit)} each  ·  {a.MarginPct?.ToString("0.#", Inv)}%";
+            if (a.Buy is { } b2 && a.Sell is { } s2)
+                lines.Add(new("", $"Profit on {b2.WantAmount}: +{s2.WantAmount - b2.HaveAmount}{unit}", yes ? Tone.Good : Tone.Dim));
         }
         if (!yes)
         {
@@ -107,6 +113,29 @@ public sealed record PanelModel(
             lines.Add(new("", why, Tone.Dim));
         }
         return new PanelModel(book.Item, yes ? "YES" : "NO", yes ? Green : Red, lines, [], note, tiles, SimpleWidth);
+    }
+
+    /// <summary>
+    /// For items I already hold: what to sell them at, whatever the pair's verdict is. Two ways out:
+    /// list just under the cheapest seller, or sell at once to the best buyer.
+    /// </summary>
+    /// <param name="bought">Price I paid per item; 0 if unknown.</param>
+    public static PanelModel Exit(Book book, Analysis a, long held, decimal bought, IReadOnlyList<PanelLine> lines)
+    {
+        string unit = UnitOf(book.Money);
+        string Price(decimal p) => p.ToString("0.##", Inv) + unit;
+        string Gain(decimal p) => bought > 0 ? ((p - bought) / bought * 100m).ToString("+0.#;-0.#;0", Inv) + "%" : "";
+        string Sum(decimal p) => $"{held} \u00d7 {Price(p)} = {Price(Math.Floor(held * p))}";
+
+        decimal? list = a.SuggestedSell ?? a.BestAsk?.Price, now = a.BestBid?.Price;
+        if (list <= now) list = null;       // no gap left: a buyer already pays as much as a listing would get
+        var tiles = new List<PanelTile>();
+        if (list is { } l) tiles.Add(new("LIST AT  " + Gain(l), Price(l), l >= bought ? Tone.Good : Tone.Warn, Sum(l)));
+        if (now is { } n) tiles.Add(new((list is null ? "SELL NOW  " : "OR SELL NOW  ") + Gain(n), Price(n), n >= bought ? Tone.Normal : Tone.Warn, Sum(n)));
+        decimal best = list ?? now ?? 0;
+        bool gain = best >= bought;
+        return new PanelModel(book.Item, gain ? "SELL" : "EXIT", gain ? Green : Red, lines, [],
+            bought > 0 ? $"{held} bought at {Price(bought)}" : $"{held} held", tiles, SimpleWidth);
     }
 
     /// <summary>A small panel with just a message, for reads that did not produce a book.</summary>
@@ -149,7 +178,7 @@ public sealed record PanelModel(
     {
         var text = new List<string> { Title };
         if (BadgeText is not null) text.Add(BadgeNote is null ? BadgeText : $"{BadgeText}  {BadgeNote}");
-        foreach (var t in Tiles ?? []) text.Add($"{t.Label}: {t.Value}");
+        foreach (var t in Tiles ?? []) text.Add(t.Sub is null ? $"{t.Label}: {t.Value}" : $"{t.Label}: {t.Value}  ({t.Sub})");
         foreach (var l in Lines) text.Add(l.Label.Length == 0 ? l.Text : $"{l.Label}: {l.Text}");
         foreach (var r in Ladder)
             text.Add(r.Kind switch

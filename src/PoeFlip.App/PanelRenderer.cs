@@ -129,7 +129,7 @@ public sealed unsafe class PanelRenderer : IDisposable
             float inner = width - 2 * Pad;
             float y = Pad;
 
-            var (tl, _, th) = Text(model.Title, _title, inner - 80);   // the handle sits in the top-right corner
+            var (tl, _, th) = Text(model.Title, _title, inner - 106);   // the handle sits in the top-right corner
             AddText(tl, Pad, y, TextNormal);
             y += th + 6;
 
@@ -148,7 +148,8 @@ public sealed unsafe class PanelRenderer : IDisposable
 
             if (model.Tiles is { Count: > 0 } tiles)
             {
-                const float gap = 8, tileH = 60;
+                const float gap = 8;
+                float tileH = tiles.Any(t => t.Sub is not null) ? 78 : 60;
                 float tileW = (inner - gap * (tiles.Count - 1)) / tiles.Count;
                 for (int i = 0; i < tiles.Count; i++)
                 {
@@ -158,6 +159,11 @@ public sealed unsafe class PanelRenderer : IDisposable
                     AddText(cl, x + 10, y + 8, TextDim);
                     var (vl, _, _) = Text(tiles[i].Value, _big, tileW - 16, wrap: false);
                     AddText(vl, x + 10, y + 23, tiles[i].Tone switch { Tone.Good => TextBid, Tone.Warn => TextWarn, Tone.Dim => TextDim, _ => TextNormal });
+                    if (tiles[i].Sub is { } subText)
+                    {
+                        var (sl, _, _) = Text(subText, _small, tileW - 16, wrap: false);
+                        AddText(sl, x + 10, y + 57, TextDim);
+                    }
                     y += i == tiles.Count - 1 ? tileH + 8 : 0;
                 }
             }
@@ -245,11 +251,11 @@ public sealed unsafe class PanelRenderer : IDisposable
         public void Release() { foreach (var l in _layouts) ((IDWriteTextLayout*)l)->Release(); }
     }
 
-    public const int WidgetGrip = 26, WidgetFlips = 62, WidgetSurvey = 70, WidgetExit = 30, WidgetHeight = 28;
-    public const int WidgetWidth = WidgetGrip + WidgetFlips + WidgetSurvey + WidgetExit;
+    public const int WidgetGrip = 26, WidgetFlips = 54, WidgetSurvey = 66, WidgetOrders = 84, WidgetExit = 30, WidgetHeight = 28;
+    public const int WidgetWidth = WidgetGrip + WidgetFlips + WidgetSurvey + WidgetOrders + WidgetExit;
 
-    /// <summary>The persistent bar: grip dots, "Flips" and "Survey" (lit while open), a cross that quits.</summary>
-    public PanelImage RenderWidget(bool listOpen, bool surveyOpen = false)
+    /// <summary>The persistent bar: grip dots, "Flips", "Survey" and "Orders" (lit while open), a cross that quits.</summary>
+    public PanelImage RenderWidget(bool listOpen, bool surveyOpen = false, bool ordersOpen = false, int orders = 0)
     {
         const int width = WidgetWidth;
         var s = new Sheet(this);
@@ -263,7 +269,10 @@ public sealed unsafe class PanelRenderer : IDisposable
             s.Put("Flips", _bold, WidgetGrip, 4, WidgetFlips, listOpen ? TextWarn : TextNormal, DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
             if (surveyOpen) s.Rect(OpKind.RoundRect, WidgetGrip + WidgetFlips, 3, WidgetSurvey, WidgetHeight - 6, GapFill);
             s.Put("Survey", _bold, WidgetGrip + WidgetFlips, 4, WidgetSurvey, surveyOpen ? TextWarn : TextNormal, DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
-            s.Put("\u2715", _normal, WidgetGrip + WidgetFlips + WidgetSurvey, 4, WidgetExit, TextBad, DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
+            int ox = WidgetGrip + WidgetFlips + WidgetSurvey;
+            if (ordersOpen) s.Rect(OpKind.RoundRect, ox, 3, WidgetOrders, WidgetHeight - 6, GapFill);
+            s.Put(orders > 0 ? $"Orders {orders}" : "Orders", _bold, ox, 4, WidgetOrders, ordersOpen ? TextWarn : orders > 0 ? TextGood : TextNormal, DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
+            s.Put("\u2715", _normal, ox + WidgetOrders, 4, WidgetExit, TextBad, DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER);
             return Draw(s.Ops, width, WidgetHeight);
         }
         finally { s.Release(); }
@@ -311,6 +320,58 @@ public sealed unsafe class PanelRenderer : IDisposable
             s.Ops.Insert(0, new Op { Kind = OpKind.RoundRect, W = ListWidth, H = height, Color = Background });
             s.Ops.Insert(1, new Op { Kind = OpKind.Stroke, X = 0.5f, Y = 0.5f, W = ListWidth - 1, H = height - 1, Color = Border });
             return Draw(s.Ops, ListWidth, height);
+        }
+        finally { s.Release(); }
+    }
+
+    /// <summary>Where the orders list's two buttons start: "mark this step done" and "stop tracking".</summary>
+    public const int OrdersWidth = 520, OrdersNextX = 404, OrdersCancelX = 484;
+
+    /// <summary>My open flips. Rows start at <paramref name="firstRowY"/> and are <see cref="ListRowHeight"/> apart.</summary>
+    public PanelImage RenderOrders(OrdersModel model, out int firstRowY)
+    {
+        const float nameW = 150, stateX = 166, stateW = 60, qtyX = 220, qtyW = 52, buyX = 274, sellX = 322, numW = 46, ageX = 370, ageW = 30;
+        const DWRITE_TEXT_ALIGNMENT right = DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_TRAILING, centre = DWRITE_TEXT_ALIGNMENT.DWRITE_TEXT_ALIGNMENT_CENTER;
+        var s = new Sheet(this);
+        try
+        {
+            float y = Pad;
+            s.Put(model.Title, _bold, Pad, y, OrdersWidth - 2 * Pad, TextNormal);
+            y += 24;
+            if (model.Rows.Count > 0)
+            {
+                s.Put("ITEM", _small, Pad, y, nameW, TextDim);
+                s.Put("STATE", _small, stateX, y, stateW, TextDim);
+                s.Put("DONE", _small, qtyX, y, qtyW, TextDim, right);
+                s.Put("BUY", _small, buyX, y, numW, TextDim, right);
+                s.Put("SELL", _small, sellX, y, numW, TextDim, right);
+                s.Put("AGE", _small, ageX, y, ageW, TextDim, right);
+                y += 18;
+            }
+            firstRowY = (int)y;
+            foreach (var row in model.Rows)
+            {
+                s.Put(row.Name, _normal, Pad, y, nameW, TextNormal);
+                s.Put(row.State, _small, stateX, y + 3, stateW, row.StateTone switch { Tone.Good => TextGood, Tone.Warn => TextWarn, _ => TextDim });
+                s.Put(row.Qty, _mono, qtyX, y + 2, qtyW, TextNormal, right);
+                s.Put(row.Buy, _mono, buyX, y + 2, numW, TextBid, right);
+                s.Put(row.Sell, _mono, sellX, y + 2, numW, TextWarn, right);
+                s.Put(row.Age, _mono, ageX, y + 2, ageW, row.Stale ? TextWarn : TextDim, right);
+                s.Rect(OpKind.RoundRect, OrdersNextX, y, OrdersCancelX - OrdersNextX - 8, ListRowHeight - 3, TileFill);
+                s.Put("\u2713 " + row.Next, _small, OrdersNextX, y + 3, OrdersCancelX - OrdersNextX - 8, TextGood, centre);
+                s.Put("\u2715", _normal, OrdersCancelX, y, OrdersWidth - Pad - OrdersCancelX, TextBad, centre);
+                y += ListRowHeight;
+            }
+            y += 4;
+            foreach (var note in model.Notes)
+            {
+                s.Put(note, _normal, Pad, y, OrdersWidth - 2 * Pad, TextDim);
+                y += 19;
+            }
+            int height = (int)MathF.Ceiling(y + Pad - 4);
+            s.Ops.Insert(0, new Op { Kind = OpKind.RoundRect, W = OrdersWidth, H = height, Color = Background });
+            s.Ops.Insert(1, new Op { Kind = OpKind.Stroke, X = 0.5f, Y = 0.5f, W = OrdersWidth - 1, H = height - 1, Color = Border });
+            return Draw(s.Ops, OrdersWidth, height);
         }
         finally { s.Release(); }
     }

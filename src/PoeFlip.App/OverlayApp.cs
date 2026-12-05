@@ -10,7 +10,7 @@ using Windows.Win32.Graphics.Gdi;
 
 namespace PoeFlip.App;
 
-public sealed record AppOptions(string GameClass, string? Title, uint DelayMs, bool CaptureNow, string? LogPath, string? DumpPath = null, string? League = null, SurveySettings? Survey = null);
+public sealed record AppOptions(string GameClass, string? Title, uint DelayMs, bool CaptureNow, string? LogPath, string? DumpPath = null, string? League = null, SurveySettings? Survey = null, PoeFlip.Core.AnalysisSettings? Analysis = null);
 
 /// <summary>
 /// The overlay loop: Alt down -> one-shot delay -> one capture (two at most, see <see cref="Grab"/>) -> panel.
@@ -19,7 +19,10 @@ public sealed record AppOptions(string GameClass, string? Title, uint DelayMs, b
 public sealed class OverlayApp : IDisposable
 {
     // Capture region around the first list's "Ratio" header, in pixels.
-    const int RegionLeft = 330, RegionTop = 130, RegionRight = 560, RegionBottom = 520;
+    // Wide enough to take in both columns of my order cards under the exchange.
+    const int RegionLeft = 420, RegionTop = 130, RegionRight = 640, RegionBottom = 520;
+    // Order cards are looked for only in captures up to this size (the calibrated region, not a whole 4K window).
+    const int CardsMaxPixels = 2_200_000;
     // Panel placement relative to that anchor: right of the exchange window, else left of it.
     const int PanelRight = 236, PanelUp = 50, PanelLeftGap = 75;
 
@@ -41,7 +44,11 @@ public sealed class OverlayApp : IDisposable
     static readonly TimeSpan SurveySkip = TimeSpan.FromHours(2);   // an item checked this recently is not picked again
     readonly string _dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "poe-flip");
     Point _widgetAt = new(int.MinValue, 0);   // the bar's place relative to the game's client area; MinValue = not placed yet
-    bool _listOpen;
+    enum ListMode { None, Flips, Orders }
+    ListMode _mode;
+    bool _listOpen => _mode != ListMode.None;
+    readonly FlipBook _flips;
+    IReadOnlyList<OrderRow> _orderRows = [];
     string? _copied;                          // the row last copied to the clipboard
     IReadOnlyList<FlipRow> _rows = [];
     readonly OverlayWindow _window;
@@ -65,12 +72,13 @@ public sealed class OverlayApp : IDisposable
         _feed.EnsureFresh(DateTime.UtcNow);
         _checks = new LiveChecks(Path.Combine(_dataDir, "checks.json"));
         _surveyLog = new SurveyLog(Path.Combine(_dataDir, "survey.jsonl"));
-        _pipeline = new Pipeline(feed: _feed, checks: _checks, log: _surveyLog);
+        _flips = new FlipBook(Path.Combine(_dataDir, "flips.json"));
+        _pipeline = new Pipeline(options.Analysis, feed: _feed, checks: _checks, log: _surveyLog, flips: _flips);
         LoadWidgetPlace();
-        _window = new OverlayWindow(OnAltDown, OnTimer, onClose: () => _window!.Hide(), onToggle: ToggleDetails, onMoved: (dx, dy) => _moved.Offset(dx, dy));
+        _window = new OverlayWindow(OnAltDown, OnTimer, onClose: () => _window!.Hide(), onToggle: ToggleDetails, onMoved: (dx, dy) => _moved.Offset(dx, dy), onTrack: TrackShown);
         _list = new ListWindow(_window, OnRowClicked);
         _surveyCard = new SurveyWindow(_window);
-        _widget = new WidgetWindow(_window, onFlips: ToggleList, onSurvey: ToggleSurvey, onExit: () => _window.Quit(),
+        _widget = new WidgetWindow(_window, onFlips: ToggleList, onSurvey: ToggleSurvey, onOrders: () => Toggle(ListMode.Orders), onExit: () => _window.Quit(),
             onDragging: (x, y) => { if (_listOpen) _list.MoveTo(x, y + PanelRenderer.WidgetHeight + 4); },
             onDropped: OnWidgetDropped);
         ForegroundWatch.Start(PlaceWidget);
@@ -97,7 +105,7 @@ public sealed class OverlayApp : IDisposable
         int x = client.left + Math.Clamp(_widgetAt.X, 0, Math.Max(0, w - PanelRenderer.WidgetWidth));
         int y = client.top + Math.Clamp(_widgetAt.Y, 0, Math.Max(0, h - PanelRenderer.WidgetHeight));
         PanelImage image;
-        lock (_render) image = _renderer.RenderWidget(_listOpen, _surveyOpen);
+        lock (_render) image = _renderer.RenderWidget(_mode == ListMode.Flips, _surveyOpen, _mode == ListMode.Orders, _flips.Open.Count);
         _widget.Show(image, x, y);
         if (_listOpen) ShowList(); else _list.Hide();
         if (_surveyOpen) ShowSurvey(client); else _surveyCard.Hide();
@@ -168,16 +176,44 @@ public sealed class OverlayApp : IDisposable
         catch (Exception e) when (e is IOException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { }
     }
 
-    void ToggleList()
+    void ToggleList() => Toggle(ListMode.Flips);
+
+    /// <summary>The bar's Flips and Orders buttons share the list under the bar: one at a time.</summary>
+    void Toggle(ListMode mode)
     {
-        _listOpen = !_listOpen;
+        _mode = _mode == mode ? ListMode.None : mode;
         PlaceWidget();
+    }
+
+    /// <summary>The plus on the Alt panel: remember the flip it shows (buy at, sell at). Nothing is sent to the game.</summary>
+    void TrackShown()
+    {
+        if (_shown?.Check is not { } c) return;
+        var flip = _flips.Track(c.Item, c.Money, c.Qty, c.Buy, c.Sell, DateTime.UtcNow);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        _shown = _shown.WithLine(new PanelLine("Mine", flip.State == FlipState.Buying
+            ? $"Tracking: buy {flip.Qty} at {flip.BuyPrice.ToString("0.##", inv)}, then sell at {flip.SellTarget.ToString("0.##", inv)}"
+            : "Already tracked; see Orders", Tone.Good));
+        _window.Replace(Render(_shown));
+        PlaceWidget();
+    }
+
+    void ShowOrders()
+    {
+        var now = DateTime.UtcNow;
+        var model = OrdersModel.From(_flips.Open, now, f => _feed.Current?.Volume(f.Item, f.Money, now)?.ItemsPerHour);
+        _orderRows = model.Rows;
+        PanelImage image;
+        int firstRowY;
+        lock (_render) image = _renderer.RenderOrders(model, out firstRowY);
+        _list.Show(image, _widget.X, _widget.Y + PanelRenderer.WidgetHeight + 4, firstRowY, _orderRows.Count);
     }
 
     /// <summary>Draws the list under the bar from the market data held right now. No screen reading.</summary>
     void ShowList()
     {
         if (!_widget.Visible) return;
+        if (_mode == ListMode.Orders) { ShowOrders(); return; }
         var now = DateTime.UtcNow;
         _feed.EnsureFresh(now);
         var model = _feed.Current is { } market ? FlipListModel.From(market, _checks, _copied, now)
@@ -190,8 +226,18 @@ public sealed class OverlayApp : IDisposable
     }
 
     /// <summary>Copies the row's item name for the user to paste into Faustus. Nothing is typed into the game.</summary>
-    void OnRowClicked(int index)
+    void OnRowClicked(int index, int x)
     {
+        if (_mode == ListMode.Orders)
+        {
+            if (index >= _orderRows.Count) return;
+            var row = _orderRows[index];
+            if (x >= PanelRenderer.OrdersCancelX) _flips.Cancel(row.Id, DateTime.UtcNow);
+            else if (x >= PanelRenderer.OrdersNextX) _flips.Advance(row.Id, DateTime.UtcNow);
+            else Clipboard.SetText(row.FullName);
+            PlaceWidget();      // the bar shows the count
+            return;
+        }
         if (index >= _rows.Count) return;
         if (Clipboard.SetText(_rows[index].FullName)) _copied = _rows[index].FullName;
         ShowList();
@@ -246,7 +292,7 @@ public sealed class OverlayApp : IDisposable
                 log = "error=" + e.Message.ReplaceLineEndings(" ");
             }
             WriteLog($"{DateTime.Now:O}\t{clock.ElapsedMilliseconds} ms\t{log}");
-            _window.Post(() => { _window.StopSpinner(); _busy = false; if (_listOpen) ShowList(); AfterRead(); });
+            _window.Post(() => { _window.StopSpinner(); _busy = false; PlaceWidget(); AfterRead(); });
         });
     }
 
@@ -258,11 +304,11 @@ public sealed class OverlayApp : IDisposable
         if (GameWindow.IsMinimised(hwnd) || !GameWindow.TryGetClientRect(hwnd, out var client))
             return "game window minimised";
 
-        var (read, offset) = Grab(client);
+        var (read, offset, cards) = Grab(client);
         string size = $"client={client.right - client.left}x{client.bottom - client.top}";
         // Alt is pressed for many things in game; stay out of the way unless the lists are on screen.
         if (read.Lists.Count == 0) { return size + "	no trade lists on screen"; }
-        var result = _pipeline.Process(read, DateTime.UtcNow);
+        var result = _pipeline.Process(read, DateTime.UtcNow, cards);
 
         if (read.Lists.Count > 0)
         {
@@ -275,14 +321,14 @@ public sealed class OverlayApp : IDisposable
         var pos = Place(client, image.Width, image.Height);
         _window.Post(() => _window.Show(image, pos.X, pos.Y));
 
-        return $"{size}\tscale={_scale:0.000}\tlists={result.Lists}\tconfidence={result.Confidence:0.00}\tverdict={result.Verdict}\tpos={pos.X},{pos.Y}";
+        return $"{size}\tscale={_scale:0.000}\tcards={cards.Count}\tlists={result.Lists}\tconfidence={result.Confidence:0.00}\tverdict={result.Verdict}\tpos={pos.X},{pos.Y}";
     }
 
     /// <summary>
     /// One grab of the calibrated region; if no list is in it (or nothing is calibrated yet), one grab of the
     /// whole client area. Returns the read and the grab's origin relative to the client origin.
     /// </summary>
-    (ScreenRead Read, Point Offset) Grab(RECT client)
+    (ScreenRead Read, Point Offset, IReadOnlyList<CardRead> Cards) Grab(RECT client)
     {
         var size = new Size(client.right - client.left, client.bottom - client.top);
         if (size != _calibratedFor) { _anchor = null; }      // window resized: the UI scale and layout moved
@@ -299,8 +345,9 @@ public sealed class OverlayApp : IDisposable
             };
             if (region.right > region.left && region.bottom > region.top)
             {
-                var read = _reader.Read(Dump(ScreenCapture.Capture(region)), _scale, _names);
-                if (read.Lists.Count > 0) return (read, new Point(region.left - client.left, region.top - client.top));
+                var capture = Dump(ScreenCapture.Capture(region));
+                var read = _reader.Read(capture, _scale, _names);
+                if (read.Lists.Count > 0) return (read, new Point(region.left - client.left, region.top - client.top), Cards(capture, read));
             }
         }
 
@@ -314,9 +361,28 @@ public sealed class OverlayApp : IDisposable
             _sweptFor = size;
             scale = _reader.FindScale(full, predicted, 0.3f);
         }
-        if (scale is null) return (new ScreenRead([], null, null, null, 0), Point.Empty);
+        if (scale is null) return (new ScreenRead([], null, null, null, 0), Point.Empty, []);
         (_scale, _calibratedFor) = (scale.Value, size);
-        return (_reader.Read(full, _scale, _names), Point.Empty);
+        var whole = _reader.Read(full, _scale, _names);
+        return (whole, Point.Empty, Cards(full, whole));
+    }
+
+    /// <summary>
+    /// My order cards in the capture just taken (no further screen reading). The capture is also kept in the
+    /// data folder, last 30 only, so card states not seen yet can be looked at later.
+    /// </summary>
+    IReadOnlyList<CardRead> Cards(Bitmap capture, ScreenRead read)
+    {
+        if (read.Lists.Count == 0 || capture.Width * capture.Height > CardsMaxPixels) return [];
+        try
+        {
+            var dir = Path.Combine(_dataDir, "cards");
+            Directory.CreateDirectory(dir);
+            PngOut.Write(Path.Combine(dir, $"{DateTime.Now:yyyyMMdd-HHmmss}.png"), capture);
+            foreach (var old in Directory.GetFiles(dir, "*.png").OrderDescending().Skip(30)) File.Delete(old);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return OrderCardFinder.Find(_names, capture, read, _scale);
     }
 
     Point Place(RECT client, int width, int height)

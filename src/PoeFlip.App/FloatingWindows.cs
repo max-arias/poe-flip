@@ -16,7 +16,7 @@ sealed unsafe class WidgetWindow
     const uint WM_MOUSEMOVE = 0x0200, WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202;
 
     readonly HWND _hwnd;
-    readonly Action _onFlips, _onSurvey, _onExit;
+    readonly Action _onFlips, _onSurvey, _onOrders, _onExit;
     readonly Action<int, int> _onDragging, _onDropped;
     bool _dragging;
     System.Drawing.Point _dragCursor, _dragOrigin;
@@ -27,9 +27,9 @@ sealed unsafe class WidgetWindow
 
     /// <param name="onDragging">The bar moved to (x, y) while being dragged.</param>
     /// <param name="onDropped">The drag ended at (x, y).</param>
-    public WidgetWindow(OverlayWindow host, Action onFlips, Action onSurvey, Action onExit, Action<int, int> onDragging, Action<int, int> onDropped)
+    public WidgetWindow(OverlayWindow host, Action onFlips, Action onSurvey, Action onOrders, Action onExit, Action<int, int> onDragging, Action<int, int> onDropped)
     {
-        (_onFlips, _onSurvey, _onExit, _onDragging, _onDropped) = (onFlips, onSurvey, onExit, onDragging, onDropped);
+        (_onFlips, _onSurvey, _onOrders, _onExit, _onDragging, _onDropped) = (onFlips, onSurvey, onOrders, onExit, onDragging, onDropped);
         _hwnd = host.CreateInteractive(OnMessage);
     }
 
@@ -51,7 +51,8 @@ sealed unsafe class WidgetWindow
         {
             case WM_LBUTTONDOWN:
                 int x = (short)(lParam.Value & 0xFFFF);
-                if (x >= PanelRenderer.WidgetGrip + PanelRenderer.WidgetFlips + PanelRenderer.WidgetSurvey) { _onExit(); return (LRESULT)0; }
+                if (x >= PanelRenderer.WidgetWidth - PanelRenderer.WidgetExit) { _onExit(); return (LRESULT)0; }
+                if (x >= PanelRenderer.WidgetGrip + PanelRenderer.WidgetFlips + PanelRenderer.WidgetSurvey) { _onOrders(); return (LRESULT)0; }
                 if (x >= PanelRenderer.WidgetGrip + PanelRenderer.WidgetFlips) { _onSurvey(); return (LRESULT)0; }
                 if (x >= PanelRenderer.WidgetGrip) { _onFlips(); return (LRESULT)0; }
                 PInvoke.GetCursorPos(out _dragCursor);
@@ -82,10 +83,11 @@ sealed unsafe class ListWindow
     const uint WM_LBUTTONDOWN = 0x0201;
 
     readonly HWND _hwnd;
-    readonly Action<int> _onRow;
+    readonly Action<int, int> _onRow;
     int _firstRowY, _rows;
 
-    public ListWindow(OverlayWindow host, Action<int> onRow)
+    /// <param name="onRow">A row was clicked: its index and the click's x inside the list.</param>
+    public ListWindow(OverlayWindow host, Action<int, int> onRow)
     {
         _onRow = onRow;
         _hwnd = host.CreateInteractive(OnMessage);
@@ -106,7 +108,7 @@ sealed unsafe class ListWindow
     {
         if (msg != WM_LBUTTONDOWN) return null;
         int y = (short)((lParam.Value >> 16) & 0xFFFF) - _firstRowY;
-        if (y >= 0 && y / PanelRenderer.ListRowHeight < _rows) _onRow(y / PanelRenderer.ListRowHeight);
+        if (y >= 0 && y / PanelRenderer.ListRowHeight < _rows) _onRow(y / PanelRenderer.ListRowHeight, (short)(lParam.Value & 0xFFFF));
         return (LRESULT)0;
     }
 }

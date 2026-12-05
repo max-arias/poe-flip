@@ -53,6 +53,55 @@ public static class Books
             Bids: Levels(buyers, stockIsItems: false, ascending: false));
     }
 
+    static bool SamePrice(decimal a, decimal b) => Math.Abs(a - b) <= 0.006m + b * 0.0005m;
+
+    /// <summary>
+    /// The book without one of my own orders, which the lists show like anyone else's.
+    /// <paramref name="levelItems"/> is how many items stood at my price before the removal (null: nothing at that
+    /// price, so my order is no longer listed). Less than <paramref name="ownItems"/> means part of it has filled.
+    /// </summary>
+    public static Book WithoutOwn(Book book, OrderSide side, decimal price, decimal ownItems, out decimal? levelItems)
+    {
+        var levels = side == OrderSide.Buying ? book.Bids : book.Asks;
+        var mine = levels.FirstOrDefault(l => !l.Aggregate && SamePrice(l.Price, price));
+        levelItems = mine?.Items;
+        if (mine is null) return book;
+        decimal left = mine.Items - ownItems;
+        var kept = new List<Level>();
+        foreach (var l in levels)
+        {
+            if (!ReferenceEquals(l, mine)) kept.Add(l);
+            else if (left >= 0.5m) kept.Add(l with { Items = left, RawStock = (long)Math.Round(l.RawStock * left / l.Items) });
+        }
+        return side == OrderSide.Buying ? book with { Bids = kept } : book with { Asks = kept };
+    }
+
+    /// <summary>
+    /// Ties one of my order cards (wanted ⇄ offered, no item name on it) to the pair on screen: it is an order
+    /// for this pair when a list line has exactly its price and its offered amount. Null otherwise.
+    /// </summary>
+    public static (OrderSide Side, long Items, decimal Price)? MatchCard(Book book, long wanted, long offered)
+    {
+        if (offered <= 0) return null;
+        if (wanted <= 0)
+        {
+            // Only the offered amount could be read (the other is under the trade lists). Accept it as a buy
+            // order when it is exactly a bid's stock and buys a whole number of items at that bid's price.
+            if (offered < 50) return null;
+            foreach (var l in book.Bids)
+                if (!l.Aggregate && l.RawStock == offered && Math.Abs(offered / l.Price - Math.Round(offered / l.Price)) < 0.01m)
+                    return (OrderSide.Buying, (long)Math.Round(offered / l.Price), l.Price);
+            return null;
+        }
+        // Buying: I offer money for items, and my money is a bid's stock.
+        decimal bid = (decimal)offered / wanted;
+        if (book.Bids.Any(l => !l.Aggregate && l.RawStock == offered && SamePrice(l.Price, bid))) return (OrderSide.Buying, wanted, bid);
+        // Selling: I offer items for money, and my items are an ask's stock.
+        decimal ask = (decimal)wanted / offered;
+        if (book.Asks.Any(l => !l.Aggregate && l.RawStock == offered && SamePrice(l.Price, ask))) return (OrderSide.Selling, offered, ask);
+        return null;
+    }
+
     /// <summary>
     /// Combines two looks at the same pair (e.g. the buying and the selling view). Each side is taken
     /// from <paramref name="newer"/> when it has that side, otherwise from <paramref name="older"/>.

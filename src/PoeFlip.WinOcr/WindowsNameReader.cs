@@ -10,7 +10,7 @@ namespace PoeFlip.WinOcr;
 /// Reads item names with the OCR engine built into Windows (Windows.Media.Ocr, runs locally on CPU).
 /// The region is enlarged and inverted to dark-on-light first, which the engine reads far better.
 /// </summary>
-public sealed class WindowsNameReader : INameReader
+public sealed class WindowsNameReader : INameReader, IWordReader
 {
     const int Scale = 3;
     readonly OcrEngine _engine =
@@ -18,7 +18,15 @@ public sealed class WindowsNameReader : INameReader
         ?? OcrEngine.TryCreateFromUserProfileLanguages()
         ?? throw new InvalidOperationException("No Windows OCR language is installed.");
 
-    public string Read(Bitmap image, int x, int y, int width, int height)
+    public string Read(Bitmap image, int x, int y, int width, int height) =>
+        string.Join(" ", Recognise(image, x, y, width, height).Lines.Select(l => l.Text));
+
+    public IReadOnlyList<Word> ReadWords(Bitmap image, int x, int y, int width, int height) =>
+        [.. Recognise(image, x, y, width, height).Lines.SelectMany(l => l.Words).Select(w => new Word(w.Text,
+            x + (int)(w.BoundingRect.X / Scale), y + (int)(w.BoundingRect.Y / Scale),
+            (int)Math.Ceiling(w.BoundingRect.Width / Scale), (int)Math.Ceiling(w.BoundingRect.Height / Scale)))];
+
+    OcrResult Recognise(Bitmap image, int x, int y, int width, int height)
     {
         int w = width * Scale, h = height * Scale;
         var bgra = new byte[w * h * 4];
@@ -38,8 +46,7 @@ public sealed class WindowsNameReader : INameReader
             }
 
         using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(bgra.AsBuffer(), BitmapPixelFormat.Bgra8, w, h, BitmapAlphaMode.Premultiplied);
-        var result = _engine.RecognizeAsync(bitmap).AsTask().GetAwaiter().GetResult();
-        return string.Join(" ", result.Lines.Select(l => l.Text));
+        return _engine.RecognizeAsync(bitmap).AsTask().GetAwaiter().GetResult();
     }
 
     static float Luma(Bitmap image, int x, int y) =>

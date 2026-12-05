@@ -13,6 +13,15 @@ public interface INameReader
     string Read(Bitmap image, int x, int y, int width, int height);
 }
 
+/// <summary>A word found by OCR, with its box in image pixels.</summary>
+public sealed record Word(string Text, int X, int Y, int W, int H);
+
+/// <summary>Reads free text with word positions. Used for the order cards, whose numbers check each other.</summary>
+public interface IWordReader
+{
+    IReadOnlyList<Word> ReadWords(Bitmap image, int x, int y, int width, int height);
+}
+
 /// <summary>What was read from one capture, still as text.</summary>
 /// <param name="Confidence">Worst glyph score among the table numbers. 1 = exact at the reference scale; correct reads at other scales score about 0.6 and up.</param>
 public sealed record ScreenRead(IReadOnlyList<ReadList> Lists, string? MarketRatio, string? WantText, string? HaveText, float Confidence)

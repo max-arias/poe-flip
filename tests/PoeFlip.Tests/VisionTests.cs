@@ -42,4 +42,18 @@ public class VisionTests
         Assert.Null(Reader.FindScale(image));
         Assert.Empty(Reader.Read(image, 1f, Names).Lists);
     }
+
+    [Fact]
+    public void Order_card_amounts_are_found_and_numbers_under_the_trade_lists_are_not()
+    {
+        // Fixture 15: one card, "670 <-> 24"; the lists beside it are full of numbers.
+        var image = Bitmap.Load(Fixtures.Png("15"));
+        var read = Reader.Read(image, 1f, Names);
+        var popups = read.Lists.Select(l => (l.AnchorX - 50, l.AnchorX + 215)).ToList();
+
+        var cards = OrderCards.Find(Names.ReadWords(image, 0, 0, image.Width, image.Height), popups, 1f);
+
+        var card = Assert.Single(cards);
+        Assert.Equal((670L, 24L), (card.Wanted, card.Offered));
+    }
 }

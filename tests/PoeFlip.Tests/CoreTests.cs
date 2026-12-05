@@ -197,4 +197,117 @@ public class CoreTests
         // One from each category before a second from any, however busy the first category is.
         Assert.Equal(["Essence A", "Tattoo A", "Catalyst A", "Essence B", "Tattoo B"], picks.Select(p => p.Name));
     }
+
+    // Max's Tainted Catalyst screenshot: his own buy order (10 for 350c) is the top line of the buyers' list.
+    static Book TaintedCatalyst() => Books.FromView(new RawView("Tainted Catalyst", "Chaos Orb", null,
+        FaustusText.ParseList([("1:52", "69"), ("1:53", "34"), ("1:54", "22")]),
+        FaustusText.ParseList([("1:35", "350"), ("1:34", "136"), ("1:33", "2.871")])));
+
+    [Fact]
+    public void My_own_order_is_recognised_by_its_card_and_left_out_of_the_advice()
+    {
+        var book = TaintedCatalyst();
+
+        Assert.Equal((OrderSide.Buying, 10L, 35m), Books.MatchCard(book, wanted: 10, offered: 350));
+        Assert.Null(Books.MatchCard(book, wanted: 670, offered: 24));       // a card for some other pair
+
+        var clean = Books.WithoutOwn(book, OrderSide.Buying, 35, 10, out var level);
+        Assert.Equal(10m, level);
+        var a = Analyser.Analyse(clean);
+        Assert.Equal(35m, a.SuggestedBuy);                                  // one above the next buyer (34), not above myself
+    }
+
+    [Fact]
+    public void A_shrunken_level_at_my_price_shows_how_much_has_filled_and_none_that_the_order_is_gone()
+    {
+        var book = TaintedCatalyst();
+
+        // I wanted 20 at 35 but only 10 items' worth stands there: at least 10 are bought.
+        Books.WithoutOwn(book, OrderSide.Buying, 35, 20, out var level);
+        Assert.Equal(10m, level);
+
+        Books.WithoutOwn(book, OrderSide.Buying, 36, 10, out var none);
+        Assert.Null(none);
+    }
+
+    [Fact]
+    public void A_flip_goes_from_buying_to_sold_and_then_leaves_the_open_list()
+    {
+        var t = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        var flips = new PoeFlip.Market.FlipBook(null);
+        var f = flips.Track("Tainted Catalyst", "Chaos Orb", 10, 35, 51, t);
+
+        // Tracking the same pair again corrects the open flip; it does not add a second one.
+        flips.Track("Tainted Catalyst", "Chaos Orb", 12, 35, 51, t);
+        Assert.Equal(12, Assert.Single(flips.Open).Qty);
+
+        Assert.Equal(PoeFlip.Market.FlipState.Holding, flips.Advance(f.Id, t.AddMinutes(30))!.State);
+        Assert.Equal(PoeFlip.Market.FlipState.Selling, flips.Advance(f.Id, t.AddMinutes(31))!.State);
+        var done = flips.Advance(f.Id, t.AddHours(2))!;
+        Assert.Equal((PoeFlip.Market.FlipState.Done, 51m, 12L), (done.State, done.SellPrice, done.Sold));
+        Assert.Empty(flips.Open);
+    }
+
+    [Fact]
+    public void Cancelling_keeps_what_is_still_mine_and_records_why()
+    {
+        var t = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        var flips = new PoeFlip.Market.FlipBook(null);
+
+        // A buy that never filled ends the flip.
+        var a = flips.Track("A", "Chaos Orb", 10, 35, 51, t);
+        var ended = flips.Cancel(a.Id, t.AddHours(3))!;
+        Assert.Equal(PoeFlip.Market.FlipState.Cancelled, ended.State);
+        Assert.Contains("never filled", Assert.Single(ended.History));
+
+        // A buy that partly filled goes on with the items bought.
+        var b = flips.Track("B", "Chaos Orb", 10, 35, 51, t);
+        flips.Update(b with { Filled = 4, Standing = "outbid" });
+        var kept = flips.Cancel(b.Id, t.AddHours(1))!;
+        Assert.Equal((PoeFlip.Market.FlipState.Holding, 4L), (kept.State, kept.Qty));
+        Assert.Contains("outbid", kept.History[0]);
+
+        // A cancelled sell goes back to "to be listed" with what is not sold, and keeps the buy price.
+        flips.Advance(b.Id, t.AddHours(2));
+        flips.Update(flips.For("B", "Chaos Orb")! with { Sold = 1, Standing = "undercut" });
+        var relist = flips.Cancel(b.Id, t.AddHours(5))!;
+        Assert.Equal((PoeFlip.Market.FlipState.Holding, 3L, 35m), (relist.State, relist.Qty, relist.BuyPrice));
+        Assert.Equal(2, relist.History.Count);
+    }
+
+    [Fact]
+    public void An_order_is_stale_when_it_waits_much_longer_than_the_volume_needs()
+    {
+        var t = new DateTime(2026, 12, 4, 12, 0, 0, DateTimeKind.Utc);
+        var f = new PoeFlip.Market.Flip("x", "A", "Chaos Orb", 10, 35, 51, PoeFlip.Market.FlipState.Buying, t);
+
+        Assert.False(f.IsStale(1000, t.AddMinutes(25)));    // busy market: still gets half an hour
+        Assert.True(f.IsStale(1000, t.AddMinutes(40)));
+        Assert.False(f.IsStale(20, t.AddMinutes(80)));      // 10 items at 20/h: about 1.5 h allowed
+        Assert.True(f.IsStale(20, t.AddHours(2)));
+        Assert.True(f.IsStale(null, t.AddHours(3)));        // volume unknown: 2 h
+    }
+
+    [Fact]
+    public void The_suggested_quantity_is_what_the_budget_buys_but_no_more_than_the_market_fills_in_two_hours()
+    {
+        var book = TaintedCatalyst();
+
+        // 500c at 36c each: 13 items for 468c.
+        var byBudget = Analyser.Analyse(book).Buy!;
+        Assert.Equal((13L, 468L), (byBudget.WantAmount, byBudget.HaveAmount));
+
+        // 20 items/h, a tenth of it mine, two hours: 4 items.
+        Assert.Equal(4L, Analyser.Analyse(book, itemsPerHour: 20).Buy!.WantAmount);
+    }
+
+    [Fact]
+    public void A_card_with_only_its_offered_amount_readable_is_my_buy_order_when_it_is_exactly_a_bid()
+    {
+        var book = TaintedCatalyst();
+
+        Assert.Equal((OrderSide.Buying, 10L, 35m), Books.MatchCard(book, wanted: 0, offered: 350));
+        Assert.Null(Books.MatchCard(book, wanted: 0, offered: 351));
+        Assert.Null(Books.MatchCard(book, wanted: 0, offered: 34));         // too small to tell from other numbers on screen
+    }
 }

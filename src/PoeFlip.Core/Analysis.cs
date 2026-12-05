@@ -23,6 +23,8 @@ public sealed record AnalysisSettings
     public decimal MinItemsPerHour { get; init; } = 10m;
     /// <summary>Share of the hourly volume assumed to pass through my orders, for the profit-per-hour estimate.</summary>
     public decimal CaptureShare { get; init; } = 0.1m;
+    /// <summary>The suggested quantity is at most what my share of the volume would fill in this many hours.</summary>
+    public decimal HoursToFill { get; init; } = 2m;
 }
 
 public enum Verdict { Go, Marginal, Skip, NoData }
@@ -116,7 +118,11 @@ public static class Analyser
         OrderEntry? buyEntry = null, sellEntry = null;
         if (profit > 0)
         {
-            var (items, _) = Amounts(buy, s.Budget);
+            // Never more than the budget buys, and never more than the market is likely to fill in a couple of hours.
+            decimal budget = s.Budget;
+            if (itemsPerHour is { } rate && rate > 0)
+                budget = Math.Min(budget, Math.Max(1, Math.Ceiling(rate * s.CaptureShare * s.HoursToFill)) * buy);
+            var (items, _) = Amounts(buy, budget);
             buyEntry = Entry(buy, items, book, buying: true);
             sellEntry = Entry(sell, items, book, buying: false);
         }
