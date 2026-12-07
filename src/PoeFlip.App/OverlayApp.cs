@@ -26,7 +26,12 @@ public sealed class OverlayApp : IDisposable
     // Panel placement relative to that anchor: right of the exchange window, else left of it.
     const int PanelRight = 236, PanelUp = 50, PanelLeftGap = 75;
 
-    readonly AppOptions _options;
+    AppOptions _options;
+    AppSettings _settings;
+    readonly TrayIcon _tray;
+    static readonly string Version = typeof(OverlayApp).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+        .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0] ?? "0.0.0";
     readonly FaustusReader _reader = new();
     readonly WindowsNameReader _names = new();
     readonly PanelRenderer _renderer = new();
@@ -64,9 +69,10 @@ public sealed class OverlayApp : IDisposable
     bool _details;
     Point _moved;     // how far the user has dragged the panel from its default place
 
-    public OverlayApp(AppOptions options)
+    public OverlayApp(AppOptions options, AppSettings settings)
     {
         _options = options;
+        _settings = settings;
         Directory.CreateDirectory(_dataDir);
         _feed = new MarketFeed(_dataDir, options.League);
         _feed.EnsureFresh(DateTime.UtcNow);
@@ -83,6 +89,63 @@ public sealed class OverlayApp : IDisposable
             onDropped: OnWidgetDropped);
         ForegroundWatch.Start(PlaceWidget);
         PlaceWidget();
+        _tray = new TrayIcon(_window, $"poe-flip {Version} – press Alt over Faustus", OnTrayCommand);
+        CheckForUpdates(quiet: true);
+    }
+
+    // ---- the tray icon (window thread) ----
+
+    void OnTrayCommand(TrayIcon.Command command)
+    {
+        switch (command)
+        {
+            case TrayIcon.Command.Settings: SettingsWindow.Open(_settings, Version, Apply); break;
+            case TrayIcon.Command.CheckUpdates: CheckForUpdates(quiet: false); break;
+            case TrayIcon.Command.OpenData: TrayIcon.Open(_dataDir); break;
+            case TrayIcon.Command.Exit: _window.Quit(); break;
+        }
+    }
+
+    /// <summary>Saves the settings window's values and uses them from the next Alt press on. Returns an error or null.</summary>
+    string? Apply(AppSettings settings)
+    {
+        try { settings.Save(_dataDir); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "Could not save: " + e.Message; }
+        _settings = settings;
+        _options = _options with { DelayMs = settings.DelayMs, Survey = Program.Band(settings), Analysis = Program.Analysis(settings) };
+        _pipeline.Settings = Program.Analysis(settings);
+        return null;
+    }
+
+    /// <summary>
+    /// One request to GitHub for the latest release. <paramref name="quiet"/> (the startup check) speaks only
+    /// when there is an update.
+    /// </summary>
+    void CheckForUpdates(bool quiet)
+    {
+        var current = PoeFlip.Market.UpdateCheck.ParseTag(Version) ?? new Version(0, 0, 0);
+        Task.Run(async () =>
+        {
+            var r = await PoeFlip.Market.UpdateCheck.Run(current);
+            _window.Post(() =>
+            {
+                switch (r.Status)
+                {
+                    case UpdateStatus.Available:
+                        _tray.Balloon("poe-flip update available", $"{r.Latest} is out (you have {Version}). Click to open the release page.", r.Url);
+                        break;
+                    case UpdateStatus.UpToDate when !quiet:
+                        _tray.Balloon("poe-flip is up to date", $"You have {Version}; the latest release is {r.Latest}.");
+                        break;
+                    case UpdateStatus.NoReleases when !quiet:
+                        _tray.Balloon("No releases yet", "No poe-flip release has been published on GitHub yet.", r.Url);
+                        break;
+                    case UpdateStatus.Failed when !quiet:
+                        _tray.Balloon("Couldn't check for updates", r.Error ?? "Unknown error.");
+                        break;
+                }
+            });
+        });
     }
 
     // ---- the persistent bar and the flip list (all on the window thread) ----
@@ -420,6 +483,7 @@ public sealed class OverlayApp : IDisposable
 
     public void Dispose()
     {
+        _tray.Dispose();
         _window.Dispose();
         _renderer.Dispose();
     }

@@ -28,7 +28,9 @@ public sealed class Pipeline
     static readonly TimeSpan MergeWindow = TimeSpan.FromSeconds(60);
     static readonly string[] Money = ["Chaos Orb", "Divine Orb"];
 
-    readonly AnalysisSettings _settings;
+    volatile AnalysisSettings _settings;
+    /// <summary>Changed from the settings window; the next read uses it.</summary>
+    public AnalysisSettings Settings { get => _settings; set => _settings = value; }
     Book? _last;
     DateTime _lastAt;
 

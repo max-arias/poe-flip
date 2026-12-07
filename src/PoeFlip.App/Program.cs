@@ -17,7 +17,8 @@ static class Program
             }
 
             var dataDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "poe-flip");
-            var band = SurveyBand(dataDir, Opt);
+            var settings = LoadSettings(dataDir, Opt);
+            var band = Band(settings);
             if (args.Contains("--survey"))
                 return RunSurvey(Opt("--out") ?? "survey.png", Opt("--league"), band);
             if (Opt("--ocr") is { } ocrPng)
@@ -35,17 +36,21 @@ static class Program
             if (Opt("--fixture") is { } fixture)
                 return RunFixture(fixture, Opt("--out") ?? Path.ChangeExtension(fixture, ".panel.png"), Opt("--league"), Opt("--held"));
 
+            // One overlay at a time: a second launch would add a second tray icon and read every Alt press twice.
+            using var single = new Mutex(true, @"Local\PoeFlip.App", out bool first);
+            if (!first) return 0;
+
             var options = new AppOptions(
                 GameClass: Opt("--class") ?? GameWindow.DefaultClass,
                 Title: Opt("--title"),
-                DelayMs: uint.TryParse(Opt("--delay-ms"), out var d) ? d : 1000,
+                DelayMs: settings.DelayMs,
                 CaptureNow: args.Contains("--capture-now"),
                 LogPath: Opt("--log"),
                 DumpPath: Opt("--dump"),
-                League: Opt("--league"),
+                League: settings.League,
                 Survey: band,
-                Analysis: Budget(dataDir, Opt));
-            using var app = new OverlayApp(options);
+                Analysis: Analysis(settings));
+            using var app = new OverlayApp(options, settings);
             app.Run();
             return 0;
         }
@@ -57,47 +62,22 @@ static class Program
         }
     }
 
-    /// <summary>Money to commit to one buy order (sets the suggested quantity): --budget, then "budget" in settings.json, then 500.</summary>
-    static AnalysisSettings Budget(string dataDir, Func<string, string?> opt)
+    /// <summary>settings.json in the data folder, then the command line over it.</summary>
+    internal static PoeFlip.Market.AppSettings LoadSettings(string dataDir, Func<string, string?> opt)
     {
-        var s = new AnalysisSettings();
-        try
-        {
-            var path = Path.Combine(dataDir, "settings.json");
-            if (File.Exists(path))
-            {
-                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
-                if (doc.RootElement.TryGetProperty("budget", out var b) && b.GetDecimal() > 0) s = s with { Budget = b.GetDecimal() };
-            }
-        }
-        catch (Exception e) when (e is IOException or System.Text.Json.JsonException or InvalidOperationException or FormatException) { }
-        if (decimal.TryParse(opt("--budget"), System.Globalization.CultureInfo.InvariantCulture, out var cli) && cli > 0) s = s with { Budget = cli };
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var s = PoeFlip.Market.AppSettings.Load(dataDir);
+        if (decimal.TryParse(opt("--budget"), inv, out var budget) && budget > 0) s = s with { Budget = budget };
+        if (decimal.TryParse(opt("--min"), inv, out var a)) s = s with { SurveyMin = a };
+        if (decimal.TryParse(opt("--max"), inv, out var b)) s = s with { SurveyMax = b };
+        if (int.TryParse(opt("--count"), out var n) && n > 0) s = s with { SurveyCount = n };
+        if (uint.TryParse(opt("--delay-ms"), out var d)) s = s with { DelayMs = d };
+        if (opt("--league") is { } league) s = s with { League = league };
         return s;
     }
 
-    /// <summary>The survey's price band and size: command line first, then settings.json in the data folder, then the defaults.</summary>
-    static PoeFlip.Market.SurveySettings SurveyBand(string dataDir, Func<string, string?> opt)
-    {
-        var inv = System.Globalization.CultureInfo.InvariantCulture;
-        var s = new PoeFlip.Market.SurveySettings();
-        try
-        {
-            var path = Path.Combine(dataDir, "settings.json");
-            if (File.Exists(path))
-            {
-                using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(path));
-                var root = doc.RootElement;
-                if (root.TryGetProperty("surveyMin", out var min)) s = s with { Min = min.GetDecimal() };
-                if (root.TryGetProperty("surveyMax", out var max)) s = s with { Max = max.GetDecimal() };
-                if (root.TryGetProperty("surveyCount", out var count)) s = s with { Count = count.GetInt32() };
-            }
-        }
-        catch (Exception e) when (e is IOException or System.Text.Json.JsonException or InvalidOperationException or FormatException) { }
-        if (decimal.TryParse(opt("--min"), inv, out var a)) s = s with { Min = a };
-        if (decimal.TryParse(opt("--max"), inv, out var b)) s = s with { Max = b };
-        if (int.TryParse(opt("--count"), out var n) && n > 0) s = s with { Count = n };
-        return s;
-    }
+    internal static PoeFlip.Market.SurveySettings Band(PoeFlip.Market.AppSettings s) => new() { Min = s.SurveyMin, Max = s.SurveyMax, Count = s.SurveyCount };
+    internal static AnalysisSettings Analysis(PoeFlip.Market.AppSettings s) => new() { Budget = s.Budget };
 
     /// <summary>Offline: the survey card as a PNG and as text (<c>&lt;out&gt;.txt</c>), with two made-up results filled in. No window.</summary>
     static int RunSurvey(string outPath, string? league, PoeFlip.Market.SurveySettings band)

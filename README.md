@@ -12,7 +12,16 @@ Windows 11, C# / .NET 11, raw Win32 + Direct2D. No Electron, no JavaScript.
 
 ## Using it
 
-Start `PoeFlip.App.exe` with the game running in windowed mode (English client). A small bar appears over the game while it is the foreground window.
+Start `PoeFlip.App.exe` with the game running in windowed mode (English client). A small bar appears over the game while it is the foreground window, and a gold ⇄ icon sits in the notification area (by the clock, possibly under the ^ arrow) for as long as the app runs. Starting it a second time does nothing.
+
+### Tray icon
+
+Click the icon (left or right) for its menu:
+
+- **Settings…**: a window for the budget, the survey band and size, the league and the capture delay. Saved to `settings.json`; the next Alt press uses the new values (a new league applies after a restart).
+- **Check for updates**: asks GitHub for the latest release of `max-arias/poe-flip` (`https://api.github.com/repos/max-arias/poe-flip/releases/latest`, one request) and shows a notification; click it to open the release page. Nothing is downloaded or installed. The same check runs once at startup and only speaks up when there is a newer version.
+- **Open data folder**: `%LOCALAPPDATA%\poe-flip` in Explorer.
+- **Exit**: quit.
 
 ### Alt check
 
@@ -31,7 +40,7 @@ A YES needs a margin of at least 12% and at least 10 items traded per hour.
 - **Flips**: a list of candidates from the public hourly data, sorted by hourly traded price range. Click a row to copy the item name. The range is only a hint, not the real gap.
 - **Survey**: a guided run through 25 items in a price band (see below).
 - **Orders**: the flips you are running (see below).
-- **Cross**: quit. Ctrl+Shift+F12 also quits.
+- **Cross**: quit. The tray icon's Exit and Ctrl+Shift+F12 also quit.
 
 ### Survey
 
@@ -71,11 +80,13 @@ Limits: order cards carry no item name, so a card is only tied to the pair on sc
 | `--title <text>` / `--class <name>` | Find the game window by title or window class |
 | `--log <file>` / `--dump <png>` | Log each read / save the last capture (debugging) |
 
-The survey band and the budget can also be set in `%LOCALAPPDATA%\poe-flip\settings.json`:
+The tray's Settings window writes `%LOCALAPPDATA%\poe-flip\settings.json`; it can also be edited by hand. Command-line options win over it at startup.
 
 ```json
-{ "surveyMin": 10, "surveyMax": 100, "surveyCount": 25, "budget": 500 }
+{ "budget": 500, "surveyMin": 10, "surveyMax": 100, "surveyCount": 25, "delayMs": 1000, "league": "Standard" }
 ```
+
+Leave out `league` for the busiest non-permanent league.
 
 Offline checks, no window: `--fixture <png> --out <png>` (panel for a screenshot; add `--held 20@16` to see the exit advice for 20 items bought at 16c), `--scan --out <png>` (flip list), `--survey --out <png>` (survey card), `--orders --out <png>` (orders list with sample flips).
 

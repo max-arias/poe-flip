@@ -107,10 +107,14 @@ public sealed unsafe class OverlayWindow : IDisposable
     /// <summary>Starts (or restarts) the single one-shot timer that ends in <c>onTimer</c>.</summary>
     public void ScheduleOnce(uint delayMs) => PInvoke.SetTimer(_hwnd, CaptureTimerId, delayMs, null);
 
+    /// <summary>The settings window while it is open: its Tab, Enter and Esc keys go through IsDialogMessage.</summary>
+    internal static HWND Dialog;
+
     public void Run()
     {
         while (PInvoke.GetMessage(out var msg, default, 0, 0).Value > 0)
         {
+            if (!Dialog.IsNull && PInvoke.IsDialogMessage(Dialog, msg)) continue;
             PInvoke.TranslateMessage(msg);
             PInvoke.DispatchMessage(msg);
         }
